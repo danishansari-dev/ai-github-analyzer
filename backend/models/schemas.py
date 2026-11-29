@@ -2,9 +2,9 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any, Union
 from pydantic import BaseModel, Field
 
-# These schemas exist to enforce a strict type contract between our backend 
-# and frontend. By serializing Claude's dynamic JSON outputs into these models, 
-# we prevent hallucinated keys or missing fields from breaking the React UI.
+# These schemas exist to enforce a strict type contract between our backend
+# and frontend, preventing malformed LLM JSON outputs from breaking the UI.
+
 
 class RepoInfo(BaseModel):
     name: str
@@ -13,6 +13,7 @@ class RepoInfo(BaseModel):
     stars: int
     url: str
 
+
 class StackAnalysis(BaseModel):
     developer_type: Optional[str] = None
     profile_tag: Optional[str] = None
@@ -20,12 +21,7 @@ class StackAnalysis(BaseModel):
     domains: List[str] = Field(default_factory=list)
     profile_summary: str = ""
     strengths: List[str] = Field(default_factory=list)
-
-
-class RoleScores(BaseModel):
-    # Refactored to allow a dynamic dictionary of roles scored 0-100.
-    # Supported keys are defined in the LLM service prompt.
-    scores: Dict[str, int] = Field(default_factory=dict)
+    roast_lines: List[str] = Field(default_factory=list)
 
 
 class RoleFitAnalysis(BaseModel):
@@ -37,11 +33,11 @@ class RoleFitAnalysis(BaseModel):
     reasoning: str = ""
 
 
-
 class ResumeBulletProject(BaseModel):
     project_name: str
-    repo_url: str
-    bullets: List[str]
+    repo_url: str = ""
+    bullets: List[str] = Field(default_factory=list)
+
 
 class TopRepoInfo(BaseModel):
     """Top repository data for the Repo Showcase component."""
@@ -52,10 +48,9 @@ class TopRepoInfo(BaseModel):
     total_commits: int = 0
     html_url: str
 
+
 class FullAnalysisResponse(BaseModel):
-    # This acts as the aggregate payload for the analysis.
-    # It exists so the front-end can perform a single HTTP GET request
-    # and receive the fully populated dashboard state simultaneously.
+    # Aggregate payload so the frontend can populate the dashboard in a single request.
     username: str
     avatar_url: str
     name: Optional[str] = None
@@ -73,6 +68,7 @@ class FullAnalysisResponse(BaseModel):
     social_links: Dict[str, Union[str, dict]] = Field(default_factory=dict)
     analyzed_at: datetime
     github_user_id: Optional[int] = None
+
 
 class ErrorResponse(BaseModel):
     error: str
