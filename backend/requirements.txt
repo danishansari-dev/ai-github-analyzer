@@ -1,10 +1,8 @@
 fastapi
 uvicorn[standard]
 PyGithub
-google-generativeai
 python-dotenv
 pydantic
-httpx
-slowapi
+requests
 groq
 upstash-redis
