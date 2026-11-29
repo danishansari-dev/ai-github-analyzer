@@ -1,44 +1,46 @@
-import time
-import os
+from collections import OrderedDict
+import json
 import logging
-from typing import Any, Dict, Optional
+import os
+import time
+from typing import Any, Optional
 from upstash_redis import Redis
 
-class CacheService:
-    # This service exists to temporarily house expensive LLM analytics and 
-    # API data in server RAM, bypassing the necessity to re-ping Anthropic 
-    # or GitHub if a user refreshes the page or re-searches the same profile within an hour.
-    # Counters (analysis_count, visitor_count) are persisted in Upstash Redis
-    # so they survive Railway redeploys, unlike the previous JSON file approach.
-    
-    def __init__(self):
-        # In-memory cache for analysis results (still RAM-based, intentionally ephemeral)
-        self.cache: Dict[str, Dict[str, Any]] = {}
-        
-        # We set hard expiration to 60 minutes equivalent in seconds
-        self.expiration_seconds = 60 * 60
 
-        # Initialize Upstash Redis for persistent counters.
-        # Falls back to in-memory counters if Redis credentials are missing,
-        # so local development still works without Upstash.
+class CacheService:
+    # Houses recent analysis payloads in bounded RAM (and Upstash Redis when configured)
+    # so refreshes and /og/{username} requests work across serverless instances.
+    # Counters (analysis_count, visitor_count) persist in Upstash Redis with an
+    # in-memory fallback when Redis is unavailable or unconfigured.
+
+    def __init__(self, max_entries: int = 200):
+        self.cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self.max_entries = max(1, max_entries)
+        self.expiration_seconds = 60 * 60
+        self._fallback_analysis_count = 0
+        self._fallback_visitor_count = 0
+
         redis_url = os.getenv("UPSTASH_REDIS_REST_URL")
         redis_token = os.getenv("UPSTASH_REDIS_REST_TOKEN")
 
         if redis_url and redis_token:
             self.redis = Redis(url=redis_url, token=redis_token)
-            logging.info("Upstash Redis connected for persistent counters")
+            logging.info("Upstash Redis connected for persistent counters and cache")
         else:
             self.redis = None
-            logging.warning("UPSTASH_REDIS credentials not found — counters will reset on restart")
+            logging.warning("UPSTASH_REDIS credentials not found — using in-memory fallback")
 
     def increment_count(self) -> None:
         """
         Bumps the analysis counter after every successful profile analysis.
-        Uses Redis INCR for atomic, persistent incrementing.
         """
+        self._fallback_analysis_count += 1
         if self.redis:
-            self.redis.incr("analysis_count")
-        # No fallback needed — if Redis is down, we just skip the count
+            try:
+                self.redis.incr("analysis_count")
+            except Exception as e:
+                # Never fail a completed analysis if Redis is transiently unavailable
+                logging.warning(f"Redis increment_count failed: {e}")
 
     def get_count(self) -> int:
         """
@@ -49,69 +51,88 @@ class CacheService:
             try:
                 val = self.redis.get("analysis_count")
                 return int(val) if val else 0
-            except Exception:
-                return 0
-        return 0
+            except Exception as e:
+                logging.warning(f"Redis get_count failed: {e}")
+        return self._fallback_analysis_count
 
     def increment_visitor(self) -> None:
         """
-        Atomically increments the global visitor counter in Redis.
-        Called once per frontend session from App.jsx.
+        Increments the visitor counter.
         """
+        self._fallback_visitor_count += 1
         if self.redis:
-            self.redis.incr("visitor_count")
+            try:
+                self.redis.incr("visitor_count")
+            except Exception as e:
+                logging.warning(f"Redis increment_visitor failed: {e}")
 
     def get_visitor_count(self) -> int:
         """
-        Retrieves the exact number of unique visitors from Redis.
+        Retrieves the visitor count.
         @returns The visitor count as an integer
         """
         if self.redis:
             try:
                 val = self.redis.get("visitor_count")
                 return int(val) if val else 0
-            except Exception:
-                return 0
-        return 0
+            except Exception as e:
+                logging.warning(f"Redis get_visitor_count failed: {e}")
+        return self._fallback_visitor_count
 
-    def set(self, username: str, data: Any) -> None:
+    def set(self, key: str, data: Any) -> None:
         """
-        Registers a new dataset footprint into the ephemeral memory map.
-        @param username - The string-based alias parsed from the GitHub endpoint
-        @param data - The full JSON analysis dict object assembled from all tasks
+        Stores an analysis payload in bounded memory and Upstash Redis (if configured).
+        @param key - Normalized cache key (e.g. 'octocat' or 'octocat:roast')
+        @param data - FullAnalysisResponse or serializable dict
         """
-        # We inject the current epoch numerical representation alongside the actual data,
-        # otherwise we'd have absolutely no frame of reference to validate staleness later.
-        self.cache[username] = {
+        if key in self.cache:
+            self.cache.move_to_end(key)
+        self.cache[key] = {
             "timestamp": time.time(),
-            "data": data
+            "data": data,
         }
+        while len(self.cache) > self.max_entries:
+            self.cache.popitem(last=False)
 
-    def get(self, username: str) -> Optional[Any]:
-        """
-        Intercepts and evaluates an incoming request for a memorized entity block.
-        @param username - The string-based alias to match against registered entries
-        @returns The unmutated historical analysis dict payload, or None if evicted/unfound
-        """
-        entry = self.cache.get(username)
-        if not entry:
-            return None
+        if self.redis:
+            try:
+                payload = data.model_dump(mode="json") if hasattr(data, "model_dump") else data
+                self.redis.set(f"analysis:{key}", json.dumps(payload), ex=self.expiration_seconds)
+            except Exception as e:
+                logging.warning(f"Redis cache set failed for {key}: {e}")
 
-        # Tricky logic: Rather than spinning up a costly daemon thread to prune RAM iteratively,
-        # we execute lazy disposal checks sequentially during 'read' attempts. 
-        # time.time() compares relative seconds against the stored epoch.
-        if time.time() - entry["timestamp"] > self.expiration_seconds:
-            # We explicitly invoke deletion right now to drop references, enabling
-            # Python's intrinsic garbage collection to formally free up the memory block.
-            self.clear(username)
-            return None
-
-        return entry["data"]
-
-    def clear(self, username: str) -> None:
+    def get(self, key: str) -> Optional[Any]:
         """
-        Force-removes an instantiated user object from the state.
-        @param username - The exact matched alias acting as the deletion target
+        Retrieves a cached analysis payload if present and unexpired.
+        @param key - Normalized cache key
+        @returns Cached payload or None
         """
-        if username in self.cache:
-            del self.cache[username]
+        entry = self.cache.get(key)
+        if entry:
+            if time.time() - entry["timestamp"] > self.expiration_seconds:
+                self.clear(key)
+            else:
+                self.cache.move_to_end(key)
+                return entry["data"]
+
+        if self.redis:
+            try:
+                raw = self.redis.get(f"analysis:{key}")
+                if raw:
+                    parsed = json.loads(raw) if isinstance(raw, str) else raw
+                    self.cache[key] = {"timestamp": time.time(), "data": parsed}
+                    while len(self.cache) > self.max_entries:
+                        self.cache.popitem(last=False)
+                    return parsed
+            except Exception as e:
+                logging.warning(f"Redis cache get failed for {key}: {e}")
+
+        return None
+
+    def clear(self, key: str) -> None:
+        """
+        Force-removes a cached entry from memory.
+        @param key - Exact cache key to evict
+        """
+        if key in self.cache:
+            del self.cache[key]
