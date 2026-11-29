@@ -65,13 +65,24 @@ function Home() {
     }, [totalAnalyzed, totalVisitors]);
 
     /**
-     * Navigates the user to the results page when the form is submitted.
-     * Appends ?mode=roast if roast mode is enabled.
+     * Extracts a clean GitHub username from raw input (handles URLs and leading '@')
+     * and navigates to the results page.
+     * @param {React.FormEvent} e - Form submit event
      */
     const handleAnalyze = (e) => {
         e.preventDefault();
-        if (username.trim()) {
-            const path = `/results/${username.trim()}${isRoastMode ? '?mode=roast' : ''}`;
+        let cleaned = username.trim();
+        if (!cleaned) return;
+
+        // Support pasted GitHub profile URLs like https://github.com/octocat/
+        const ghMatch = cleaned.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/?#]+)/i);
+        if (ghMatch && ghMatch[1]) {
+            cleaned = ghMatch[1];
+        }
+        cleaned = cleaned.replace(/^@+/, '').trim();
+
+        if (cleaned) {
+            const path = `/results/${encodeURIComponent(cleaned)}${isRoastMode ? '?mode=roast' : ''}`;
             navigate(path);
         }
     };
@@ -84,10 +95,14 @@ function Home() {
         // Register the Houdini PaintWorklet
         if ('paintWorklet' in CSS) {
             // Guard to prevent multiple registrations
-            if (!window.hasOwnProperty('ringParticlesRegistered')) {
-                CSS.paintWorklet.addModule(
-                    'https://unpkg.com/css-houdini-ringparticles/dist/ringparticles.js'
-                );
+            if (!Object.prototype.hasOwnProperty.call(window, 'ringParticlesRegistered')) {
+                Promise.resolve(
+                    CSS.paintWorklet.addModule(
+                        'https://unpkg.com/css-houdini-ringparticles/dist/ringparticles.js'
+                    )
+                ).catch(() => {
+                    // Ignore CDN failures so background effect degrades gracefully
+                });
                 window.ringParticlesRegistered = true;
             }
 
@@ -308,9 +323,9 @@ function Home() {
                             <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Role Fit</h3>
                             <div className="space-y-3">
                                 {[
-                                    { role: 'ML Engineer', score: 84 },
-                                    { role: 'Backend Dev', score: 61 },
-                                    { role: 'Full Stack', score: 48 },
+                                    { role: 'ML Engineer', score: 84, gradient: 'linear-gradient(to right, #8b5cf6, #ec4899)' },
+                                    { role: 'Backend Dev', score: 61, gradient: 'linear-gradient(to right, #3b82f6, #22d3ee)' },
+                                    { role: 'Full Stack', score: 48, gradient: 'linear-gradient(to right, #06b6d4, #22c55e)' },
                                 ].map((item) => (
                                     <div key={item.role}>
                                         <div className="flex justify-between text-sm mb-1">
@@ -320,7 +335,7 @@ function Home() {
                                         <div className="w-full h-2 rounded-full bg-white/5 overflow-hidden">
                                             <div
                                                 className="h-full rounded-full"
-                                                style={{ width: `${item.score}%` }}
+                                                style={{ width: `${item.score}%`, backgroundImage: item.gradient }}
                                                 aria-hidden="true"
                                                 aria-label={`${item.role} ${item.score}%`}
                                                 role="presentation"
