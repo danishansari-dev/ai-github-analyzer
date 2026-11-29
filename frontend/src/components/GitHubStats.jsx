@@ -1,13 +1,48 @@
+import { useState } from 'react';
+
 /**
  * GitHubStats — Displays GitHub readme-style stat widgets (stats, streak, top langs,
- * LeetCode, activity graph, OSS Insight). username and userId are passed from Results.
+ * LeetCode, activity graph, OSS Insight). Removes failed widgets cleanly so no empty
+ * skeleton placeholders remain.
+ * @param {{ username: string, userId?: string|number }} props - Component props
+ * @returns {JSX.Element|null} Stats grid
  */
 export default function GitHubStats({ username, userId }) {
+    const [failedWidgets, setFailedWidgets] = useState({});
+
     if (!username) return null;
 
-    const hideImg = (e) => {
-        e.target.style.display = 'none';
+    const markFailed = (key) => {
+        setFailedWidgets((prev) => ({ ...prev, [key]: true }));
     };
+
+    const handleLoaded = (e) => {
+        e.target.classList.remove('opacity-0');
+        e.target.parentElement?.classList.remove('img-placeholder');
+    };
+
+    const pairWidgets = [
+        {
+            key: 'stats',
+            src: `https://github-readme-stats.vercel.app/api?username=${encodeURIComponent(username)}&show_icons=true&theme=radical&count_private=true`,
+            alt: 'GitHub Stats',
+        },
+        {
+            key: 'streak',
+            src: `https://github-readme-streak-stats.herokuapp.com?user=${encodeURIComponent(username)}&theme=radical`,
+            alt: 'GitHub Streak',
+        },
+        {
+            key: 'langs',
+            src: `https://github-readme-stats.vercel.app/api/top-langs/?username=${encodeURIComponent(username)}&layout=compact&theme=radical&langs_count=8`,
+            alt: 'Top Languages',
+        },
+        {
+            key: 'leetcode',
+            src: `https://leetcard.jacoblin.cool/${encodeURIComponent(username)}?theme=radical&font=Karma&ext=heatmap`,
+            alt: 'LeetCode Stats',
+        },
+    ].filter((w) => !failedWidgets[w.key]);
 
     return (
         <div className="w-full flex flex-col items-center gap-6 p-6">
@@ -26,79 +61,50 @@ export default function GitHubStats({ username, userId }) {
             </style>
 
             {/* OSS Insight Dashboard — full width */}
-            {userId && (
+            {userId && !failedWidgets.ossinsight && (
                 <div className="w-full flex justify-center img-placeholder rounded-xl">
                     <img
                         src={`https://next.ossinsight.io/widgets/official/compose-user-dashboard-stats/thumbnail.png?user_id=${userId}&image_size=auto&color_scheme=dark`}
                         alt="OSS Insight Dashboard"
                         className="w-full max-w-4xl rounded-xl transition-opacity duration-500 opacity-0"
                         loading="lazy"
-                        onLoad={(e) => { e.target.classList.remove('opacity-0'); e.target.parentElement.classList.remove('img-placeholder'); }}
-                        onError={hideImg}
+                        onLoad={handleLoaded}
+                        onError={() => markFailed('ossinsight')}
                     />
                 </div>
             )}
 
-            {/* GitHub Stats + Streak — side by side */}
-            <div className="w-full flex flex-col md:flex-row gap-4 justify-center">
-                <div className="w-full md:w-[49%] img-placeholder rounded-xl">
-                    <img
-                        src={`https://github-readme-stats.vercel.app/api?username=${username}&show_icons=true&theme=radical&count_private=true`}
-                        alt="GitHub Stats"
-                        className="w-full rounded-xl transition-opacity duration-500 opacity-0"
-                        loading="lazy"
-                        onLoad={(e) => { e.target.classList.remove('opacity-0'); e.target.parentElement.classList.remove('img-placeholder'); }}
-                        onError={hideImg}
-                    />
+            {/* Paired stats grid — automatically reflows when any third-party widget fails */}
+            {pairWidgets.length > 0 && (
+                <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {pairWidgets.map((widget) => (
+                        <div key={widget.key} className="w-full img-placeholder rounded-xl">
+                            <img
+                                src={widget.src}
+                                alt={widget.alt}
+                                className="w-full rounded-xl transition-opacity duration-500 opacity-0"
+                                loading="lazy"
+                                onLoad={handleLoaded}
+                                onError={() => markFailed(widget.key)}
+                            />
+                        </div>
+                    ))}
                 </div>
-                <div className="w-full md:w-[49%] img-placeholder rounded-xl">
-                    <img
-                        src={`https://github-readme-streak-stats.herokuapp.com?user=${username}&theme=radical`}
-                        alt="GitHub Streak"
-                        className="w-full rounded-xl transition-opacity duration-500 opacity-0"
-                        loading="lazy"
-                        onLoad={(e) => { e.target.classList.remove('opacity-0'); e.target.parentElement.classList.remove('img-placeholder'); }}
-                        onError={hideImg}
-                    />
-                </div>
-            </div>
-
-            {/* Top Languages + LeetCode — side by side */}
-            <div className="w-full flex flex-col md:flex-row gap-4 justify-center">
-                <div className="w-full md:w-[49%] img-placeholder rounded-xl">
-                    <img
-                        src={`https://github-readme-stats.vercel.app/api/top-langs/?username=${username}&layout=compact&theme=radical&langs_count=8`}
-                        alt="Top Languages"
-                        className="w-full rounded-xl transition-opacity duration-500 opacity-0"
-                        loading="lazy"
-                        onLoad={(e) => { e.target.classList.remove('opacity-0'); e.target.parentElement.classList.remove('img-placeholder'); }}
-                        onError={hideImg}
-                    />
-                </div>
-                <div className="w-full md:w-[49%] img-placeholder rounded-xl">
-                    <img
-                        src={`https://leetcard.jacoblin.cool/${username}?theme=radical&font=Karma&ext=heatmap`}
-                        alt="LeetCode Stats"
-                        className="w-full rounded-xl transition-opacity duration-500 opacity-0"
-                        loading="lazy"
-                        onLoad={(e) => { e.target.classList.remove('opacity-0'); e.target.parentElement.classList.remove('img-placeholder'); }}
-                        onError={hideImg}
-                    />
-                </div>
-            </div>
+            )}
 
             {/* Activity Graph — full width */}
-            <div className="w-full flex justify-center img-placeholder rounded-xl">
-                <img
-                    src={`https://github-readme-activity-graph.vercel.app/graph?username=${username}&theme=react-dark&hide_border=true&area=true`}
-                    alt="GitHub Activity Graph"
-                    className="w-full max-w-4xl rounded-xl transition-opacity duration-500 opacity-0"
-                    loading="lazy"
-                    onLoad={(e) => { e.target.classList.remove('opacity-0'); e.target.parentElement.classList.remove('img-placeholder'); }}
-                    onError={hideImg}
-                />
-            </div>
-
+            {!failedWidgets.activity && (
+                <div className="w-full flex justify-center img-placeholder rounded-xl">
+                    <img
+                        src={`https://github-readme-activity-graph.vercel.app/graph?username=${encodeURIComponent(username)}&theme=react-dark&hide_border=true&area=true`}
+                        alt="GitHub Activity Graph"
+                        className="w-full max-w-4xl rounded-xl transition-opacity duration-500 opacity-0"
+                        loading="lazy"
+                        onLoad={handleLoaded}
+                        onError={() => markFailed('activity')}
+                    />
+                </div>
+            )}
         </div>
     );
 }
