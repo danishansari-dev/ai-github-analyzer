@@ -1,5 +1,4 @@
 import os
-import time
 import requests
 import re
 from typing import Dict, List, Any, Optional
@@ -11,6 +10,7 @@ from dotenv import load_dotenv
 if os.getenv("VERCEL") != "1":
     load_dotenv()
 
+
 class GitHubService:
     """
     Service to interact with the GitHub API using PyGithub.
@@ -18,7 +18,6 @@ class GitHubService:
     """
 
     def __init__(self):
-        # We use a GITHUB_TOKEN for higher rate limits and personal access.
         # Strip whitespace — Vercel/CLI env injection can leave trailing \r\n.
         raw = os.getenv("GITHUB_TOKEN")
         self.token = raw.strip() if raw else None
@@ -36,7 +35,6 @@ class GitHubService:
         @throws ValueError if the user is not found
         """
         try:
-            time.sleep(0.5)  # 0.5s delay between requests as requested
             user = self.g.get_user(username)
             return {
                 "name": user.name,
@@ -46,10 +44,10 @@ class GitHubService:
                 "followers": user.followers,
                 "following": user.following,
                 "html_url": user.html_url,
-                "github_user_id": user.id
+                "github_user_id": user.id,
+                "_user_obj": user,
             }
         except UnknownObjectException:
-            # Raise ValueError as per user request for "user not found"
             raise ValueError(f"User '{username}' not found.")
         except RateLimitExceededException:
             raise Exception("GitHub API rate limit exceeded. Please try again later.")
@@ -58,57 +56,53 @@ class GitHubService:
         except Exception as e:
             raise Exception(f"Network or unexpected error while fetching profile: {str(e)}")
 
-    def get_user_repos(self, username: str) -> List[Dict[str, Any]]:
+    def get_user_repos(self, username: str, user_obj: Any = None) -> List[Dict[str, Any]]:
         """
         Fetches and sorts the top repositories for a user.
-        Sorts initially by stars to limit API calls, fetches commit counts for the top 10,
-        calculates a combined score (stars * 2 + commits), and returns the top 5.
+        Caps pagination at 100 owned repos to prevent timeouts on large accounts,
+        fetches commit counts for the top 10 by stars, and returns the top 5 by combined score.
         @param username - The GitHub username
+        @param user_obj - Optional pre-fetched PyGithub NamedUser object
         @returns List of top 5 repository dictionaries
         """
         try:
-            time.sleep(0.5)
-            user = self.g.get_user(username)
-            # GitHub API doesn't allow direct star sorting on user.get_repos()
-            # We fetch all (within reason) and sort locally
-            repos = user.get_repos()
-            
+            user = user_obj or self.g.get_user(username)
+            repos = user.get_repos(type="owner", sort="updated")
+
             safe_repos = []
             if repos:
-                for repo in repos:
+                # Cap at 100 repos so accounts with 1000+ repos don't exhaust timeouts/rate limits
+                for idx, repo in enumerate(repos):
+                    if idx >= 100:
+                        break
                     try:
-                        # Evaluating a property forces the API to fetch repo details,
-                        # triggering a 451 DMCA exception if the repo is blocked.
+                        # Trigger property access to catch 451 DMCA-blocked repos early
                         _ = repo.stargazers_count
                         safe_repos.append(repo)
                     except Exception as e:
                         print(f"Skipping repo due to error (possibly DMCA 451): {e}")
                         continue
 
-            # Sort by stargazers_count descending and take top 10
             sorted_repos = sorted(safe_repos, key=lambda x: x.stargazers_count, reverse=True)[:10]
-            
-            repo_list = []
-            sorted_repos = sorted_repos or []
 
-            # Tricky logic: We define a helper task function to run in a thread pool.
-            # This allows us to fetch commits and topics concurrently for all top 10 repos.
-            # We catch exceptions per-repository so that one bad API call doesn't ruin the whole analysis.
             def fetch_repo_details(repo) -> Dict[str, Any]:
-                total_commits = 1
+                total_commits = 0
                 try:
                     headers = {}
                     if self.token:
                         headers["Authorization"] = f"token {self.token}"
-                    req_url = f"https://api.github.com/repos/{username}/{repo.name}/commits?per_page=1"
+                    req_url = f"https://api.github.com/repos/{repo.full_name}/commits?per_page=1"
                     res = requests.head(req_url, headers=headers, timeout=5)
-                    link_header = res.headers.get("Link")
-                    if link_header:
-                        match = re.search(r'page=(\d+)>; rel="last"', link_header)
-                        if match:
-                            total_commits = int(match.group(1))
+                    if res.status_code == 200:
+                        link_header = res.headers.get("Link")
+                        if link_header:
+                            match = re.search(r'page=(\d+)>; rel="last"', link_header)
+                            if match:
+                                total_commits = int(match.group(1))
+                        else:
+                            # 200 without Link header means a non-empty repo with 1 commit
+                            total_commits = 1
                 except Exception as e:
-                    # Why the log exists: to help debug transient GitHub API network errors
                     print(f"Failed to fetch commit count for {repo.name}: {e}")
 
                 topics = []
@@ -128,16 +122,13 @@ class GitHubService:
                     "combined_score": (repo.stargazers_count * 2) + total_commits
                 }
 
-            # Parallelizing network calls to cut down total response latency for multiple repos
+            repo_list = []
             with ThreadPoolExecutor(max_workers=10) as executor:
-                results = executor.map(fetch_repo_details, sorted_repos)
+                results = executor.map(fetch_repo_details, sorted_repos or [])
                 for r in results:
                     repo_list.append(r)
-                
-            # Sort by the new combined score descending
+
             repo_list.sort(key=lambda x: x.get("combined_score", 0), reverse=True)
-            
-            # Return top 5
             return repo_list[:5]
         except UnknownObjectException:
             raise ValueError(f"User '{username}' not found.")
@@ -154,72 +145,32 @@ class GitHubService:
         @returns README content as a plain text string, or empty string if not found
         """
         try:
-            time.sleep(0.5)
             repo = self.g.get_repo(f"{username}/{repo_name}")
             readme_content = repo.get_readme()
-            # Decoded content is returned as a plain text string
-            return readme_content.decoded_content.decode('utf-8')
+            return readme_content.decoded_content.decode('utf-8', errors='ignore')
         except UnknownObjectException:
-            # Return empty string if README doesn't exist as per requirements
             return ""
         except RateLimitExceededException:
             raise Exception("GitHub API rate limit exceeded.")
-        except Exception as e:
-            # Return empty string or handle specifically? Req says return empty string for not exist
-            # but we should still handle other errors if needed.
+        except Exception:
             return ""
-
-    def get_language_breakdown(self, username: str) -> Dict[str, int]:
-        """
-        Aggregates the total bytes of each language used across all of a user's repositories.
-        @param username - The GitHub username
-        @returns a dictionary where keys are languages and values are byte counts
-        """
-        try:
-            time.sleep(0.5)
-            user = self.g.get_user(username)
-            repos = user.get_repos()
-            
-            language_breakdown = {}
-            if repos:
-                for repo in repos:
-                    try:
-                        time.sleep(0.1) # Minimal additional delay for nested calls
-                        languages = repo.get_languages() or {}
-                        for lang, bytes_count in languages.items():
-                            language_breakdown[lang] = language_breakdown.get(lang, 0) + bytes_count
-                    except Exception as e:
-                        print(f"Skipping repo language fetch due to error: {e}")
-                        continue
-            
-            return language_breakdown
-        except UnknownObjectException:
-            raise ValueError(f"User '{username}' not found.")
-        except Exception as e:
-            raise Exception(f"Error calculating language breakdown: {str(e)}")
 
     def get_top_repos_with_readme(self, username: str, top_repos: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
         """
-        Combines repository info and README content for the top 3 starred repositories.
-        Why it exists: We need the project readmes to let LLM analyze individual complexity and achievements.
-        Tricky logic: Accepts pre-fetched repos to avoid redundant fetching, and uses ThreadPoolExecutor
-        to download the top 3 READMEs concurrently.
+        Combines repository info and README content for the top 3 repositories.
         @param username - The GitHub username
         @param top_repos - Pre-fetched list of repositories (optional)
         @returns List of top 3 repositories with their README content
         """
         if top_repos is None:
-            # Fallback if no pre-fetched repos list is supplied
             top_repos = self.get_user_repos(username) or []
-        
-        # Take the top 3
-        top_3 = top_repos[:3]
-        
+
+        top_3 = [dict(r) for r in top_repos[:3]]
+
         def fetch_readme(repo):
             repo["readme"] = self.get_repo_readme(username, repo["name"])
             return repo
 
-        # Concurrently fetch READMEs for the top 3 repos to reduce latency
         with ThreadPoolExecutor(max_workers=3) as executor:
             top_3 = list(executor.map(fetch_readme, top_3))
 
@@ -228,12 +179,10 @@ class GitHubService:
     def get_user_badges(self, username: str) -> list:
         """
         Checks which GitHub achievement badges a user has unlocked.
-        Uses HEAD requests against the user's profile achievements tab
-        to avoid downloading full HTML bodies.
+        Uses unauthenticated HEAD requests against the public profile achievements tab.
         @param username - The GitHub username to check
         @returns List of unlocked badge slug strings
         """
-        # All known GitHub achievement slugs as of 2024
         achievement_slugs = [
             "pull-shark", "starstruck", "pair-extraordinaire",
             "galaxy-brain", "yolo", "quickdraw",
@@ -242,21 +191,15 @@ class GitHubService:
         ]
 
         unlocked = []
-        headers = {}
-        if self.token:
-            headers["Authorization"] = f"token {self.token}"
 
-        # Tricky logic: We define a nested function to process each badge independently in parallel.
-        # This prevents a single timeout/error from delaying the other achievement checks.
-        # Why it exists: 10 sequential HTTP requests take too long (>5s) and trigger Vercel/client timeout.
         def check_badge(slug: str) -> Optional[str]:
             try:
                 url = f"https://github.com/{username}?tab=achievements&achievement={slug}"
-                res = requests.head(url, headers=headers, timeout=5, allow_redirects=True)
+                # Never attach GITHUB_TOKEN to github.com web HTML endpoints
+                res = requests.head(url, timeout=5, allow_redirects=True)
                 if res.status_code == 200:
                     return slug
             except Exception:
-                # Ignore individual failures (such as network hiccups) to keep execution resilient
                 pass
             return None
 
@@ -268,34 +211,26 @@ class GitHubService:
 
         return unlocked
 
-
     def get_profile_readme(self, username: str) -> str:
         """
         Fetches the profile README.md text for a user.
-        Why it exists: Separating README fetching from parsing enables fetching it once
-        and running all other README-based processing completely in-memory.
         @param username - The GitHub username
         @returns Plain text content of the user's profile README, or empty string if not found
         """
         try:
-            time.sleep(0.5)
-            # Fetching the special profile repository username/username
             repo = self.g.get_repo(f"{username}/{username}")
             content = repo.get_contents("README.md")
             return content.decoded_content.decode('utf-8', errors='ignore')
         except Exception:
-            # Return empty string if repository or README doesn't exist
             return ""
 
     def get_readme_contact_info(self, username: str, readme_text: Optional[str] = None) -> dict:
         """
         Extract contact info and social links from profile README.
-        Only extracting from public README - user chose to make this public.
         @param username - The GitHub username
         @param readme_text - Pre-fetched profile README text (optional)
         @returns Dictionary of extracted social and contact links
         """
-        import re
         contact = {}
         try:
             if readme_text is None:
@@ -303,12 +238,11 @@ class GitHubService:
             if not readme_text:
                 return contact
 
-
-            # --- Phone extraction ---
+            # Only match explicit international phone formats (with '+' prefix) to avoid
+            # scraping arbitrary 10-digit IDs/counters inside badge URLs.
             phone_patterns = [
-                r'\+\d{1,3}[\s\-]?\d{5,10}[\s\-]?\d{0,5}',
                 r'\+\d{1,3}[\s\-]\(?\d{3}\)?[\s\-]\d{3}[\s\-]\d{4}',
-                r'\b[6-9]\d{9}\b',
+                r'\+\d{1,3}[\s\-]?\d{5,10}[\s\-]?\d{0,5}',
             ]
             for pattern in phone_patterns:
                 matches = re.findall(pattern, readme_text)
@@ -320,23 +254,17 @@ class GitHubService:
                 if contact.get('phone'):
                     break
 
-            # --- Email extraction ---
             email_pattern = r'[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}'
             emails = re.findall(email_pattern, readme_text)
             if emails:
                 contact['readme_email'] = emails[0]
 
-            # --- Social/profile URL extraction from markdown links ---
-            # More permissive URL extraction — handles markdown badges and wrapped links
             url_pattern = r'https?://(?:www\.)?[^\s\)\]\"\'<>,;]+'
             all_urls = re.findall(url_pattern, readme_text)
 
-            # Also extract URLs from markdown image-link patterns like [![...](...)](/url)
             markdown_link_pattern = r'\[(?:[^\]]*)\]\((https?://[^\)]+)\)'
             markdown_urls = re.findall(markdown_link_pattern, readme_text)
             all_urls = list(set(all_urls + markdown_urls))
-
-            print(f"[readme_contact] All URLs found in README: {all_urls[:20]}")
 
             social_url_map = {
                 'linkedin.com/in/': 'linkedin',
@@ -365,18 +293,14 @@ class GitHubService:
                 url_clean = url.rstrip('.,)')
                 url_lower = url_clean.lower()
 
-                # Skip GitHub links (already have those)
                 if 'github.com' in url_lower:
                     continue
 
                 for pattern, platform in social_url_map.items():
                     if pattern in url_lower:
-                        # Don't overwrite if already found from GitHub API
                         if platform not in contact:
                             contact[platform] = url_clean
                         break
-            
-            print(f"[readme_contact] Final contact dict: {contact}")
 
         except Exception:
             pass
@@ -386,35 +310,31 @@ class GitHubService:
     def get_social_links(self, user) -> Dict[str, str]:
         """Extract all available social/contact links from GitHub profile."""
         links = {}
-        
-        # Direct GitHub User object fields
+
         if user.blog:
             url = user.blog if user.blog.startswith('http') else f'https://{user.blog}'
             links['website'] = url
-        
+
         if user.twitter_username:
             links['twitter'] = f'https://twitter.com/{user.twitter_username}'
-        
+
         if user.email:
             links['email'] = f'mailto:{user.email}'
-        
-        # GitHub Social Accounts API (newer API - handles LinkedIn, YouTube, etc.)
+
         try:
             social_accounts = user.get_social_accounts()
             for account in social_accounts:
-                provider = account.provider.lower()  # 'linkedin', 'youtube', 'twitch', etc.
+                provider = account.provider.lower()
                 links[provider] = account.url
         except Exception:
             pass
-        
-        # Always include GitHub profile itself
+
         links['github'] = user.html_url
-        
         return links
 
     def get_readme_skills(self, username: str, readme_text: Optional[str] = None) -> list:
         """
-        Fetch username/username README and extract ALL technology mentions.
+        Fetch username/username README and extract technology mentions.
         @param username - The GitHub username
         @param readme_text - Pre-fetched profile README text (optional)
         @returns List of detected technology skill names
@@ -426,9 +346,8 @@ class GitHubService:
                 return []
             readme_text = readme_text.lower()
 
-            # Comprehensive tech map: search term → display name
+            # Unambiguous tech terms (avoid bare 'go'/'r' which collide with English prose)
             tech_map = {
-                # Languages
                 "python": "Python",
                 "java": "Java",
                 "javascript": "JavaScript",
@@ -436,7 +355,6 @@ class GitHubService:
                 "c++": "C++",
                 "c#": "C#",
                 "golang": "Go",
-                " go ": "Go",
                 "rust": "Rust",
                 "ruby": "Ruby",
                 "php": "PHP",
@@ -444,7 +362,7 @@ class GitHubService:
                 "kotlin": "Kotlin",
                 "dart": "Dart",
                 "scala": "Scala",
-                " r ": "R",
+                "rstudio": "R",
                 "matlab": "MATLAB",
                 "bash": "Bash",
                 "bash script": "Bash",
@@ -456,7 +374,6 @@ class GitHubService:
                 "haskell": "Haskell",
                 "elixir": "Elixir",
                 "groovy": "Groovy",
-                # Frontend
                 "react": "React",
                 "vue": "Vue",
                 "angular": "Angular",
@@ -473,20 +390,18 @@ class GitHubService:
                 "sass": "SCSS",
                 "scss": "SCSS",
                 "electron": "Electron",
-                # Backend
                 "node.js": "Node.js",
                 "nodejs": "Node.js",
                 "express": "Express",
                 "django": "Django",
                 "flask": "Flask",
                 "fastapi": "FastAPI",
-                "spring": "Spring",
                 "spring boot": "Spring",
+                "spring": "Spring",
                 "laravel": "Laravel",
                 "rails": "Rails",
                 "graphql": "GraphQL",
                 "rest api": "REST API",
-                # Data Science & ML
                 "pytorch": "PyTorch",
                 "tensorflow": "TensorFlow",
                 "scikit-learn": "Scikit-learn",
@@ -501,10 +416,8 @@ class GitHubService:
                 "keras": "Keras",
                 "hugging face": "HuggingFace",
                 "langchain": "LangChain",
-                "jupyter": "Jupyter",
                 "power bi": "Power BI",
                 "tableau": "Tableau",
-                # Cloud & DevOps
                 "docker": "Docker",
                 "kubernetes": "Kubernetes",
                 "aws": "AWS",
@@ -520,7 +433,6 @@ class GitHubService:
                 "ubuntu": "Ubuntu",
                 "nginx": "Nginx",
                 "apache": "Apache",
-                # Databases
                 "mongodb": "MongoDB",
                 "postgresql": "PostgreSQL",
                 "postgres": "PostgreSQL",
@@ -530,8 +442,6 @@ class GitHubService:
                 "sqlite": "SQLite",
                 "cassandra": "Cassandra",
                 "elasticsearch": "Elasticsearch",
-                # Tools
-                "git": "Git",
                 "postman": "Postman",
                 "figma": "Figma",
                 "unity": "Unity",
@@ -543,21 +453,17 @@ class GitHubService:
             seen_display = set()
 
             for search_term, display_name in tech_map.items():
-                # Avoid duplicate display names
                 if display_name in seen_display:
                     continue
-                
-                # Use regex word boundaries (negative lookbehind/lookahead for alphanumerics)
-                # to avoid matching "rust" in "trust", "go" in "good", "r" in "for"
+
                 escaped_term = re.escape(search_term.strip())
                 pattern = rf"(?<![a-zA-Z0-9_]){escaped_term}(?![a-zA-Z0-9_])"
-                
+
                 if re.search(pattern, readme_text):
                     found.append(display_name)
                     seen_display.add(display_name)
 
-            print(f"[readme_skills] Found {len(found)} skills: {found}")
-            return found  # Return ALL found, no cap
+            return found
 
         except Exception as e:
             print(f"[readme_skills] Error: {e}")
