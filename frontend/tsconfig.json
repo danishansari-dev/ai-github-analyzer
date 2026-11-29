@@ -4,6 +4,8 @@
     "module": "ESNext",
     "jsx": "react-jsx",
     "moduleResolution": "bundler",
+    "allowJs": true,
+    "noEmit": true,
     "strict": true,
     "baseUrl": "./src",
     "paths": {
@@ -14,4 +16,3 @@
   },
   "include": ["src"]
 }
-
