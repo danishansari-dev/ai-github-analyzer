@@ -1,11 +1,13 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { toPng } from 'html-to-image';
 import LoadingScreen from '../components/LoadingScreen';
 import ProfileCard from '../components/ProfileCard';
 import RepoShowcase from '../components/RepoShowcase';
 import ResumeBullets from '../components/ResumeBullets';
 import GitHubStats from '../components/GitHubStats';
 import OrbitingSkills from '../components/OrbitingSkills';
+import RoleScoreCard from '../components/RoleScoreCard';
 import SpotlightCard from '../components/SpotlightCard';
 import ScoreRing from '../components/ScoreRing';
 
@@ -19,6 +21,7 @@ const apiUrl = import.meta.env.VITE_API_URL || '';
  * Results page — Fetches analysis data from the backend for a given GitHub username
  * and renders the main result cards. Supports normal and roast modes, and includes
  * a shareable PNG card generator.
+ * @returns {JSX.Element|null} Results dashboard
  */
 function Results() {
     const { username: rawUsername } = useParams();
@@ -40,6 +43,22 @@ function Results() {
     const [toast, setToast] = useState(null);
     const [starRequired, setStarRequired] = useState(false);
     const [startTrigger, setStartTrigger] = useState(0);
+    const [downloading, setDownloading] = useState(false);
+
+    const dashboardRef = useRef(null);
+    const toastTimerRef = useRef(null);
+
+    const showToast = (message) => {
+        setToast(message);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => setToast(null), 2500);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     useEffect(() => {
         if (!username) {
@@ -53,14 +72,13 @@ function Results() {
         }
 
         let isCancelled = false;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
         const fetchAnalysis = async () => {
             setLoading(true);
             setError(null);
             setErrorCode(null);
-
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
             try {
                 const url = `${apiUrl}/api/analyze/${encodeURIComponent(username)}${isRoast ? '?mode=roast' : ''}`;
@@ -73,7 +91,6 @@ function Results() {
                     const errorData = await response.json().catch(() => null);
                     const apiMessage = errorData?.detail || null;
 
-                    // Store the status code so the error UI can adapt
                     if (response.status === 404 || response.status === 422) {
                         setErrorCode(404);
                         throw new Error(apiMessage || `We couldn't find GitHub user '@${username}'. Check the spelling and try again.`);
@@ -108,7 +125,11 @@ function Results() {
         };
 
         fetchAnalysis();
-        return () => { isCancelled = true; };
+        return () => {
+            isCancelled = true;
+            clearTimeout(timeoutId);
+            controller.abort();
+        };
     }, [username, isRoast, startTrigger]);
 
     const handleStarRepo = () => {
@@ -124,13 +145,49 @@ function Results() {
         setStartTrigger(prev => prev + 1);
     };
 
+    /**
+     * Copies the shareable results URL to clipboard.
+     */
+    const handleShareLink = async () => {
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            showToast('Link copied to clipboard!');
+        } catch {
+            showToast('Could not copy link');
+        }
+    };
+
+    /**
+     * Captures the top hero summary card grid as a downloadable PNG snapshot.
+     */
+    const handleDownloadPng = async () => {
+        if (!dashboardRef.current || downloading) return;
+        setDownloading(true);
+        try {
+            const dataUrl = await toPng(dashboardRef.current, {
+                backgroundColor: '#0a0a0a',
+                pixelRatio: 2,
+                cacheBust: true,
+            });
+            const link = document.createElement('a');
+            link.download = `${username}-github-analysis.png`;
+            link.href = dataUrl;
+            link.click();
+            showToast('Card downloaded!');
+        } catch {
+            showToast('Could not generate image');
+        } finally {
+            setDownloading(false);
+        }
+    };
+
     const techStack = useMemo(() => {
         const primaryStack = data?.stack?.primary_stack || [];
-        if (!primaryStack || primaryStack.length === 0) return [];
-        
-        // Deduplicate case-insensitively, preserve all items
+        if (!Array.isArray(primaryStack) || primaryStack.length === 0) return [];
+
         const seen = new Set();
         return primaryStack.filter(item => {
+            if (typeof item !== 'string' || !item.trim()) return false;
             const lower = item.toLowerCase();
             if (seen.has(lower)) return false;
             seen.add(lower);
@@ -139,6 +196,9 @@ function Results() {
     }, [data?.stack?.primary_stack]);
 
     if (!username) return null;
+
+    const roleScores = data?.role_fit?.scores || {};
+    const hasRoleScores = Object.values(roleScores).some((score) => score > 25);
 
     return (
         <div className="min-h-screen bg-[#0a0a0a] text-white pb-[60px] scroll-smooth transition-opacity duration-300">
@@ -180,14 +240,14 @@ function Results() {
                         <div className="flex flex-col sm:flex-row gap-3 justify-center">
                             <button
                                 onClick={() => navigate('/')}
-                                className="px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold transition-all"
+                                className="px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold transition-all cursor-pointer"
                             >
                                 ← Try Another
                             </button>
                             {errorCode !== 404 && (
                                 <button
                                     onClick={() => window.location.reload()}
-                                    className="px-8 py-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-gray-300 hover:bg-white/10 transition-all"
+                                    className="px-8 py-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-gray-300 hover:bg-white/10 transition-all cursor-pointer"
                                 >
                                     Retry
                                 </button>
@@ -198,9 +258,47 @@ function Results() {
 
                 {!loading && data && (
                     <div className="space-y-10 animate-in fade-in duration-500">
+                        {/* Top action bar */}
+                        <div className="no-print flex flex-wrap items-center justify-between gap-3">
+                            <button
+                                type="button"
+                                onClick={() => navigate('/')}
+                                className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-semibold text-gray-300 hover:bg-white/10 hover:text-white transition-all cursor-pointer"
+                            >
+                                ← Analyze Another
+                            </button>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => navigate(`/results/${encodeURIComponent(username)}${isRoast ? '' : '?mode=roast'}`)}
+                                    className={`px-4 py-2 rounded-xl border text-sm font-semibold transition-all cursor-pointer ${
+                                        isRoast
+                                            ? 'bg-orange-500/20 border-orange-500/40 text-orange-300 hover:bg-orange-500/30'
+                                            : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white'
+                                    }`}
+                                >
+                                    {isRoast ? '✨ Switch to Normal' : '🔥 Roast Mode'}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleShareLink}
+                                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-semibold text-gray-300 hover:bg-white/10 hover:text-white transition-all cursor-pointer"
+                                >
+                                    Share Link
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleDownloadPng}
+                                    disabled={downloading}
+                                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-sm font-semibold text-white transition-all cursor-pointer"
+                                >
+                                    {downloading ? 'Exporting...' : 'Download PNG'}
+                                </button>
+                            </div>
+                        </div>
 
-                        {/* NEW HERO LAYOUT: 2-Column */}
-                        <div className="flex flex-col lg:flex-row gap-4 w-full">
+                        {/* HERO LAYOUT: 2-Column (captured for PNG export) */}
+                        <div ref={dashboardRef} className="flex flex-col lg:flex-row gap-4 w-full">
 
                             {/* LEFT COLUMN — Profile Card, full height */}
                             <div className="lg:w-[40%]">
@@ -252,8 +350,8 @@ function Results() {
                                 </SpotlightCard>
 
                                 {/* BOTTOM ROW — Orbiting Skills / Tech Stack */}
-                                <SpotlightCard 
-                                    glowColor="cyan" 
+                                <SpotlightCard
+                                    glowColor="cyan"
                                     className="p-2 flex items-center justify-center w-full flex-1 overflow-hidden bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 rounded-[2.5rem] shadow-2xl print-card"
                                     style={{ minHeight: '500px', height: '500px' }}
                                 >
@@ -262,6 +360,16 @@ function Results() {
 
                             </div>
                         </div>
+
+                        {/* Career Role Fit — full width */}
+                        {hasRoleScores && (
+                            <div className="rounded-[2.5rem] bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 w-full p-10 print-card hover:border-white/10 transition-all duration-500 shadow-2xl">
+                                <RoleScoreCard
+                                    scores={roleScores}
+                                    reasoning={data?.role_fit?.reasoning || ''}
+                                />
+                            </div>
+                        )}
 
                         {/* GitHub Statistics — full width */}
                         <div className="rounded-[2.5rem] bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 w-full p-10 overflow-hidden print-card hover:border-white/10 transition-all duration-500 shadow-2xl">
@@ -278,10 +386,7 @@ function Results() {
                             <div className="rounded-[2.5rem] bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 h-full p-10 print-card hover:border-white/10 transition-all duration-500 shadow-2xl">
                                 <ResumeBullets
                                     resume_bullets={data.resume_bullets}
-                                    onCopy={() => {
-                                        setToast('Copied to clipboard!');
-                                        setTimeout(() => setToast(''), 2500);
-                                    }}
+                                    onCopy={() => showToast('Copied to clipboard!')}
                                 />
                             </div>
                         )}
@@ -304,13 +409,13 @@ function Results() {
                             <div className="space-y-4">
                                 <button
                                     onClick={handleStarRepo}
-                                    className="w-full py-5 rounded-2xl bg-yellow-500 hover:bg-yellow-400 text-black font-black text-lg transition-all transform hover:scale-[1.02] active:scale-95 shadow-[0_0_30px_rgba(234,179,8,0.2)]"
+                                    className="w-full py-5 rounded-2xl bg-yellow-500 hover:bg-yellow-400 text-black font-black text-lg transition-all transform hover:scale-[1.02] active:scale-95 shadow-[0_0_30px_rgba(234,179,8,0.2)] cursor-pointer"
                                 >
                                     ⭐ Star on GitHub
                                 </button>
                                 <button
                                     onClick={handleAlreadyStarred}
-                                    className="w-full py-3 rounded-xl bg-white/5 border border-white/5 text-white/40 font-bold hover:text-white/60 transition-all text-xs uppercase tracking-[0.2em]"
+                                    className="w-full py-3 rounded-xl bg-white/5 border border-white/5 text-white/40 font-bold hover:text-white/60 transition-all text-xs uppercase tracking-[0.2em] cursor-pointer"
                                 >
                                     I already starred it
                                 </button>
