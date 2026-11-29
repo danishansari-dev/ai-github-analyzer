@@ -1,44 +1,60 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
 /**
- * ResumeBullets — The hero feature of the app.
- * Renders AI-generated resume bullet points grouped by project,
+ * ResumeBullets — Renders AI-generated resume bullet points grouped by project,
  * each with individual copy buttons and a global "Copy All" action.
+ * @param {{ resume_bullets: Array, onCopy?: () => void }} props - Component props
+ * @returns {JSX.Element} Resume bullets section
  */
 function ResumeBullets({ resume_bullets, onCopy }) {
-    // Track which individual bullet was just copied so we can show a checkmark
     const [copiedIndex, setCopiedIndex] = useState(null);
     const [copiedAll, setCopiedAll] = useState(false);
+    const timerRef = useRef(null);
+
+    useEffect(() => {
+        return () => {
+            if (timerRef.current) clearTimeout(timerRef.current);
+        };
+    }, []);
 
     /**
      * Copies a single bullet to the clipboard and shows a checkmark for 2 seconds.
-     * @param text - The bullet text to copy
-     * @param index - A unique compound index like "0-1" to track which bullet was copied
+     * @param {string} text - The bullet text to copy
+     * @param {string} index - Compound index like "0-1"
      */
     const copyBullet = async (text, index) => {
-        await navigator.clipboard.writeText(text);
-        setCopiedIndex(index);
-        setTimeout(() => setCopiedIndex(null), 2000);
-        onCopy?.();
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopiedIndex(index);
+            if (timerRef.current) clearTimeout(timerRef.current);
+            timerRef.current = setTimeout(() => setCopiedIndex(null), 2000);
+            onCopy?.();
+        } catch {
+            // Clipboard API may fail in insecure contexts or denied permissions
+        }
     };
 
     /**
      * Copies every bullet across all projects as a single plain-text block.
-     * Each project is separated by a newline for easy pasting into a resume doc.
      */
     const copyAll = async () => {
         const allText = (resume_bullets || [])
             .map((project) => {
                 const header = `${project.project_name}`;
-                const bullets = project.bullets.map((b) => `• ${b}`).join('\n');
+                const bullets = (project.bullets || []).map((b) => `• ${b}`).join('\n');
                 return `${header}\n${bullets}`;
             })
             .join('\n\n');
 
-        await navigator.clipboard.writeText(allText);
-        setCopiedAll(true);
-        setTimeout(() => setCopiedAll(false), 2000);
-        onCopy?.();
+        try {
+            await navigator.clipboard.writeText(allText);
+            setCopiedAll(true);
+            if (timerRef.current) clearTimeout(timerRef.current);
+            timerRef.current = setTimeout(() => setCopiedAll(false), 2000);
+            onCopy?.();
+        } catch {
+            // Clipboard API may fail in insecure contexts or denied permissions
+        }
     };
 
     return (
@@ -58,7 +74,6 @@ function ResumeBullets({ resume_bullets, onCopy }) {
             <div className="space-y-8">
                 {(resume_bullets || []).map((project, projectIndex) => (
                     <div key={projectIndex}>
-                        {/* Project name links to the GitHub repo */}
                         <h3 className="text-lg font-semibold text-white mb-4">
                             <a
                                 href={project.repo_url}
@@ -95,8 +110,8 @@ function ResumeBullets({ resume_bullets, onCopy }) {
                 ))}
             </div>
 
-            {/* Floating toast — only appears when "Copy All" is clicked */}
-            {copiedAll && (
+            {/* Fallback toast only when parent did not supply onCopy */}
+            {copiedAll && !onCopy && (
                 <div className="fixed bottom-6 right-6 px-4 py-2 rounded-lg bg-green-500/90 text-white text-sm font-medium animate-bounce z-50">
                     Copied to clipboard!
                 </div>
