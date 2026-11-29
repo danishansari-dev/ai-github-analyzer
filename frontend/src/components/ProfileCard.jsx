@@ -36,17 +36,14 @@ function ProfileCard({ data, username, isRoast = false, socialLinks = {} }) {
     const {
         name,
         avatar_url,
-        profile_url,
         stack,
         badges
     } = data;
 
     const {
-        primary_stack,
         domains,
         profile_tag,
-        developer_type,
-        profile_summary // This will actually be used in the center column
+        developer_type
     } = stack || {};
 
     const socialIcons = {
@@ -75,23 +72,6 @@ function ProfileCard({ data, username, isRoast = false, socialLinks = {} }) {
     };
 
     const formatBadgeName = (slug) => slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-
-    const getTechClasses = (tech) => {
-        switch (tech) {
-            case 'JavaScript':
-                return 'bg-yellow-500/10 border-yellow-500/30 text-yellow-300';
-            case 'Python':
-                return 'bg-blue-500/10 border-blue-500/30 text-blue-300';
-            case 'TypeScript':
-                return 'bg-blue-600/10 border-blue-600/30 text-blue-400';
-            case 'React':
-                return 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300';
-            case 'Node.js':
-                return 'bg-green-500/10 border-green-500/30 text-green-300';
-            default:
-                return 'bg-white/5 border-white/15 text-white/70';
-        }
-    };
 
     return (
         <div className="flex flex-col h-full">
@@ -209,19 +189,21 @@ function ProfileCard({ data, username, isRoast = false, socialLinks = {} }) {
                 )}
 
                 {/* Domains */}
-                <div>
-                    <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em] mb-3">DOMAINS</h3>
-                    <div className="flex flex-wrap gap-1.5">
-                        {(domains || []).map((domain) => (
-                            <span
-                                key={domain}
-                                className="px-2.5 py-1 rounded bg-indigo-500/5 text-indigo-300/80 text-[11px] font-medium border border-indigo-500/10"
-                            >
-                                {domain}
-                            </span>
-                        ))}
+                {domains && domains.length > 0 && (
+                    <div>
+                        <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em] mb-3">DOMAINS</h3>
+                        <div className="flex flex-wrap gap-1.5">
+                            {domains.map((domain) => (
+                                <span
+                                    key={domain}
+                                    className="px-2.5 py-1 rounded bg-indigo-500/5 text-indigo-300/80 text-[11px] font-medium border border-indigo-500/10"
+                                >
+                                    {domain}
+                                </span>
+                            ))}
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {/* Strengths / Roast */}
                 {stack?.strengths?.length > 0 && (
@@ -250,6 +232,7 @@ function ProfileCard({ data, username, isRoast = false, socialLinks = {} }) {
                                     <img
                                         src={`https://github.githubassets.com/images/modules/profile/achievements/${slug}-default.png`}
                                         alt={formatBadgeName(slug)}
+                                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                         className="w-12 h-12 rounded-full border border-white/10 hover:border-white/30 hover:scale-110 transition-all duration-200 cursor-pointer"
                                     />
                                     <span className="absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-1 rounded bg-gray-900 text-gray-200 text-[10px] whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none border border-white/10 z-10">
