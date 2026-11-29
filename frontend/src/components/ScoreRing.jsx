@@ -1,12 +1,23 @@
-import React, { useMemo } from 'react';
+import { useMemo, useId, useState, useEffect } from 'react';
 
 /**
- * ScoreRing component that displays a circular progress ring with a score.
- * @param {Object} props - Component props
- * @param {number} props.score - The profile score (0-100)
- * @returns {JSX.Element}
+ * ScoreRing component that displays a circular progress ring with a clamped score.
+ * @param {{ score: number }} props - Component props
+ * @returns {JSX.Element} Circular score ring
  */
 const ScoreRing = ({ score }) => {
+    const parsed = Number(score);
+    const safeScore = Number.isFinite(parsed)
+        ? Math.max(0, Math.min(100, Math.round(parsed)))
+        : 0;
+
+    const [displayRatio, setDisplayRatio] = useState(0);
+
+    useEffect(() => {
+        const raf = requestAnimationFrame(() => setDisplayRatio(safeScore));
+        return () => cancelAnimationFrame(raf);
+    }, [safeScore]);
+
     const getScoreGradient = useMemo(() => (value) => {
         if (value <= 40) return { from: '#fb923c', to: '#ef4444' };
         if (value <= 69) return { from: '#facc15', to: '#fb923c' };
@@ -14,14 +25,11 @@ const ScoreRing = ({ score }) => {
         return { from: '#22c55e', to: '#22d3ee' };
     }, []);
 
-    const { from: scoreFrom, to: scoreTo } = getScoreGradient(score);
-    
-    // Generate a unique ID to prevent gradient clashing if multiple rings are rendered
-    const gradientId = useMemo(() => `score-ring-gradient-${Math.random().toString(36).substr(2, 9)}`, [score]);
-    
-    // SVG values
+    const { from: scoreFrom, to: scoreTo } = getScoreGradient(safeScore);
+    const gradientId = useId();
+
     const radius = 82;
-    const circumference = 2 * Math.PI * radius; // ~515
+    const circumference = 2 * Math.PI * radius;
 
     return (
         <div className="relative w-44 h-44 flex items-center justify-center">
@@ -45,14 +53,14 @@ const ScoreRing = ({ score }) => {
                     strokeWidth="10"
                     strokeLinecap="round"
                     strokeDasharray={circumference}
-                    strokeDashoffset={circumference - (circumference * score) / 100}
+                    strokeDashoffset={circumference - (circumference * displayRatio) / 100}
                     style={{ transition: 'stroke-dashoffset 1.2s ease-out' }}
                 />
             </svg>
             <div className="z-10 flex flex-col items-center">
                 <div className="flex items-baseline font-black leading-none">
                     <span className="text-6xl tracking-tight" style={{ color: scoreFrom }}>
-                        {score}
+                        {safeScore}
                     </span>
                 </div>
             </div>
