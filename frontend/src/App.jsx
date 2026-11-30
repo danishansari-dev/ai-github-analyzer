@@ -15,16 +15,17 @@ let visitTrackedInFlight = false;
  */
 function NotFound() {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white flex flex-col items-center justify-center px-6 text-center">
-      <h1 className="text-5xl font-black mb-3">404</h1>
-      <p className="text-gray-400 mb-8 max-w-md">
-        Page not found. Enter a GitHub username on the home page to run an analysis.
+    <div className="min-h-screen bg-[#0b0d14] text-[#eef0f5] flex flex-col items-center justify-center px-6 text-center">
+      <p className="font-mono text-xs text-[#7a8296] mb-3 tabular-nums">404</p>
+      <h1 className="text-3xl font-medium tracking-[-0.02em] mb-3">Page not found</h1>
+      <p className="text-sm text-[#a3a9b8] mb-8 max-w-md leading-relaxed">
+        Enter a GitHub username on the home page to generate a profile dossier.
       </p>
       <Link
         to="/"
-        className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm transition-colors"
+        className="px-4 py-2 rounded-lg bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium text-sm transition-colors duration-150"
       >
-        ← Back Home
+        Back home
       </Link>
     </div>
   );
