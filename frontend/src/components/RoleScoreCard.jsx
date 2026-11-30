@@ -1,65 +1,73 @@
 import { useState, useEffect } from 'react';
+import {
+    Brain,
+    Globe,
+    Smartphone,
+    Cloud,
+    Database,
+    Shield,
+    Cpu,
+    Gamepad2,
+    FlaskConical,
+    Compass,
+} from 'lucide-react';
 
 /**
- * Technical Career Role Categories and their corresponding emoji/colors.
- * This mapping is used to group roles and style their progress bars.
+ * Technical career role categories paired with Lucide icons.
  */
 const ROLE_CATEGORIES = {
     ai_ml: {
-        label: '🤖 AI & Machine Learning',
-        color: '#8b5cf6', // purple-500
-        roles: ['ml_engineer', 'data_scientist', 'data_analyst', 'nlp_engineer', 'computer_vision_engineer', 'ai_researcher', 'mlops_engineer', 'prompt_engineer', 'ai_product_manager']
+        label: 'AI & Machine Learning',
+        Icon: Brain,
+        roles: ['ml_engineer', 'data_scientist', 'data_analyst', 'nlp_engineer', 'computer_vision_engineer', 'ai_researcher', 'mlops_engineer', 'prompt_engineer', 'ai_product_manager'],
     },
     web: {
-        label: '🌐 Web Development',
-        color: '#3b82f6', // blue-500
-        roles: ['frontend_developer', 'backend_developer', 'full_stack_developer', 'web3_developer', 'wordpress_developer', 'jamstack_developer']
+        label: 'Web Development',
+        Icon: Globe,
+        roles: ['frontend_developer', 'backend_developer', 'full_stack_developer', 'web3_developer', 'wordpress_developer', 'jamstack_developer'],
     },
     mobile: {
-        label: '📱 Mobile Development',
-        color: '#10b981', // emerald-500
-        roles: ['ios_developer', 'android_developer', 'react_native_developer', 'flutter_developer', 'cross_platform_developer']
+        label: 'Mobile Development',
+        Icon: Smartphone,
+        roles: ['ios_developer', 'android_developer', 'react_native_developer', 'flutter_developer', 'cross_platform_developer'],
     },
     devops: {
-        label: '☁️ DevOps & Cloud',
-        color: '#06b6d4', // cyan-500
-        roles: ['devops_engineer', 'cloud_engineer', 'site_reliability_engineer', 'platform_engineer', 'kubernetes_engineer', 'aws_specialist', 'azure_specialist', 'gcp_specialist', 'infrastructure_engineer']
+        label: 'DevOps & Cloud',
+        Icon: Cloud,
+        roles: ['devops_engineer', 'cloud_engineer', 'site_reliability_engineer', 'platform_engineer', 'kubernetes_engineer', 'aws_specialist', 'azure_specialist', 'gcp_specialist', 'infrastructure_engineer'],
     },
     data: {
-        label: '📊 Data Engineering',
-        color: '#f59e0b', // amber-500
-        roles: ['data_engineer', 'database_administrator', 'business_intelligence_engineer', 'big_data_engineer', 'etl_developer', 'analytics_engineer']
+        label: 'Data Engineering',
+        Icon: Database,
+        roles: ['data_engineer', 'database_administrator', 'business_intelligence_engineer', 'big_data_engineer', 'etl_developer', 'analytics_engineer'],
     },
     security: {
-        label: '🔒 Security',
-        color: '#ef4444', // red-500
-        roles: ['security_engineer', 'penetration_tester', 'security_analyst', 'devsecops_engineer', 'cryptography_engineer']
+        label: 'Security',
+        Icon: Shield,
+        roles: ['security_engineer', 'penetration_tester', 'security_analyst', 'devsecops_engineer', 'cryptography_engineer'],
     },
     systems: {
-        label: '⚙️ Systems & Embedded',
-        color: '#64748b', // slate-500
-        roles: ['embedded_developer', 'firmware_engineer', 'systems_programmer', 'os_developer', 'hardware_engineer', 'iot_developer']
+        label: 'Systems & Embedded',
+        Icon: Cpu,
+        roles: ['embedded_developer', 'firmware_engineer', 'systems_programmer', 'os_developer', 'hardware_engineer', 'iot_developer'],
     },
     specialized: {
-        label: '🎮 Specialized',
-        color: '#ec4899', // pink-500
-        roles: ['game_developer', 'ar_vr_developer', 'blockchain_developer', 'smart_contract_developer', 'robotics_engineer', 'quantum_computing_engineer', 'compiler_engineer', 'graphics_engineer']
+        label: 'Specialized',
+        Icon: Gamepad2,
+        roles: ['game_developer', 'ar_vr_developer', 'blockchain_developer', 'smart_contract_developer', 'robotics_engineer', 'quantum_computing_engineer', 'compiler_engineer', 'graphics_engineer'],
     },
     research: {
-        label: '🔬 Research',
-        color: '#6366f1', // indigo-500
-        roles: ['research_engineer', 'research_scientist', 'phd_researcher', 'academic_researcher']
+        label: 'Research',
+        Icon: FlaskConical,
+        roles: ['research_engineer', 'research_scientist', 'phd_researcher', 'academic_researcher'],
     },
     product: {
-        label: '🎯 Product & Design',
-        color: '#f97316', // orange-500
-        roles: ['technical_product_manager', 'developer_advocate', 'solutions_architect', 'technical_writer', 'ui_ux_engineer']
-    }
+        label: 'Product & Design',
+        Icon: Compass,
+        roles: ['technical_product_manager', 'developer_advocate', 'solutions_architect', 'technical_writer', 'ui_ux_engineer'],
+    },
 };
 
-/**
- * Human-readable labels for role keys.
- */
 const ROLE_LABELS = {
     ml_engineer: 'ML Engineer',
     data_scientist: 'Data Scientist',
@@ -123,25 +131,27 @@ const ROLE_LABELS = {
     developer_advocate: 'Developer Advocate',
     solutions_architect: 'Solutions Architect',
     technical_writer: 'Technical Writer',
-    ui_ux_engineer: 'UI/UX Engineer'
+    ui_ux_engineer: 'UI/UX Engineer',
 };
 
 /**
- * RoleScoreCard — Displays the developer's career fit analysis.
- * Groups roles by category and highlights the top 3 matches.
+ * RoleScoreCard — Displays the developer's career fit analysis grouped by track.
+ * Highlights the top-scoring track with the single accent color and keeps secondary tracks neutral.
+ * @param {{ scores: Record<string, number>, reasoning: string }} props
+ * @returns {JSX.Element}
  */
 function RoleScoreCard({ scores, reasoning }) {
     const [animated, setAnimated] = useState(false);
 
     useEffect(() => {
-        const timer = setTimeout(() => setAnimated(true), 300);
+        const timer = setTimeout(() => setAnimated(true), 180);
         return () => clearTimeout(timer);
     }, []);
 
     const groupedRoles = {};
     Object.entries(scores || {}).forEach(([role, score]) => {
         if (score <= 25) return;
-        const categoryKey = Object.keys(ROLE_CATEGORIES).find(cat =>
+        const categoryKey = Object.keys(ROLE_CATEGORIES).find((cat) =>
             ROLE_CATEGORIES[cat].roles.includes(role)
         );
         if (categoryKey) {
@@ -151,75 +161,80 @@ function RoleScoreCard({ scores, reasoning }) {
     });
 
     const sortedCategories = Object.keys(groupedRoles).sort((a, b) => {
-        const maxA = Math.max(...groupedRoles[a].map(r => r.score));
-        const maxB = Math.max(...groupedRoles[b].map(r => r.score));
+        const maxA = Math.max(...groupedRoles[a].map((r) => r.score));
+        const maxB = Math.max(...groupedRoles[b].map((r) => r.score));
         return maxB - maxA;
     });
 
     const totalRolesShown = Object.values(groupedRoles).reduce((acc, roles) => acc + roles.length, 0);
 
     return (
-        <div className="flex flex-col gap-16">
-            <div className="text-center">
-                <h2 className="text-sm font-bold text-gray-500 uppercase tracking-[0.3em] mb-4">
-                    🎯 TOP CAREER MATCHES
-                </h2>
-                <div className="max-w-[600px] mx-auto">
-                    <p className="text-gray-400 text-sm leading-relaxed">
-                        {reasoning ? reasoning.split('.').filter(Boolean).slice(0, 2).join('. ') + '.' : ''}
-                    </p>
+        <div className="flex flex-col gap-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#eef0f5]/[0.08] pb-6">
+                <div>
+                    <h2 className="text-lg font-medium text-[#eef0f5]">
+                        Top career matches
+                    </h2>
+                    {reasoning && (
+                        <p className="text-sm text-[#a3a9b8] leading-relaxed mt-1.5 max-w-2xl">
+                            {reasoning.split('.').filter(Boolean).slice(0, 2).join('. ') + '.'}
+                        </p>
+                    )}
                 </div>
+                <span className="font-mono text-xs text-[#7a8296] shrink-0 tabular-nums">
+                    {totalRolesShown < 6
+                        ? 'Strong evidence only'
+                        : 'Scores > 25% shown'}
+                </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-10 items-start">
-                {sortedCategories.map(catKey => {
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                {sortedCategories.map((catKey, catIdx) => {
                     const category = ROLE_CATEGORIES[catKey];
+                    const Icon = category.Icon;
                     const roles = groupedRoles[catKey].sort((a, b) => b.score - a.score);
+                    const isLeadCategory = catIdx === 0;
 
                     return (
-                        <div key={catKey} className="p-6 rounded-2xl bg-[#111111] border border-[#1f1f1f] flex flex-col">
-                            <div className="flex items-center gap-2 mb-6 border-b border-[#1f1f1f] pb-4">
-                                <span className="text-lg">{category.label.split(' ')[0]}</span>
-                                <h4 className="text-[11px] font-bold text-gray-300 uppercase tracking-widest whitespace-nowrap overflow-hidden text-ellipsis">
-                                    {category.label.split(' ').slice(1).join(' ')}
+                        <div
+                            key={catKey}
+                            className="p-5 rounded-xl bg-[#0b0d14] border border-[#eef0f5]/[0.08] flex flex-col"
+                        >
+                            <div className="flex items-center gap-2.5 mb-5 pb-3 border-b border-[#eef0f5]/[0.08]">
+                                <Icon size={16} strokeWidth={1.5} className={isLeadCategory ? 'text-[#60a5fa]' : 'text-[#7a8296]'} />
+                                <h4 className="text-xs font-medium text-[#eef0f5] truncate">
+                                    {category.label}
                                 </h4>
                             </div>
 
-                            <div className="space-y-6">
-                                {roles.map(({ role, score }) => (
-                                    <div key={role} className="flex flex-col gap-2">
-                                        <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider">
-                                            <span className="text-gray-500">
-                                                {ROLE_LABELS[role] || role}
-                                            </span>
-                                            <span style={{ color: category.color }} className="text-right">
-                                                {score}%
-                                            </span>
+                            <div className="space-y-4">
+                                {roles.map(({ role, score }, roleIdx) => {
+                                    const isTopRole = isLeadCategory && roleIdx === 0;
+                                    return (
+                                        <div key={role} className="flex flex-col gap-1.5">
+                                            <div className="flex justify-between items-center text-xs">
+                                                <span className={isTopRole ? 'text-[#eef0f5] font-medium' : 'text-[#a3a9b8]'}>
+                                                    {ROLE_LABELS[role] || role}
+                                                </span>
+                                                <span className={`font-mono tabular-nums ${isTopRole ? 'text-[#60a5fa]' : 'text-[#7a8296]'}`}>
+                                                    {score}%
+                                                </span>
+                                            </div>
+                                            <div className="w-full h-1.5 rounded-sm bg-[#1a1e28] overflow-hidden">
+                                                <div
+                                                    className={`h-full rounded-sm transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                                        isTopRole ? 'bg-[#3b82f6]' : isLeadCategory ? 'bg-[#64748b]' : 'bg-[#4b5563]'
+                                                    }`}
+                                                    style={{ width: animated ? `${score}%` : '0%' }}
+                                                />
+                                            </div>
                                         </div>
-                                        <div className="w-full h-1.5 rounded-full bg-black/40 overflow-hidden">
-                                            <div
-                                                className="h-full rounded-full transition-all duration-[1500ms] ease-[cubic-bezier(0.34,1.56,0.64,1)]"
-                                                style={{
-                                                    width: animated ? `${score}%` : '0%',
-                                                    backgroundImage: `linear-gradient(to right, ${category.color}, ${category.color}33)`,
-                                                    boxShadow: `0 0 10px ${category.color}55`
-                                                }}
-                                            />
-                                        </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         </div>
                     );
                 })}
-            </div>
-
-            <div className="text-center pt-2">
-                <p className="text-[10px] text-gray-700 uppercase tracking-[0.2em]">
-                    {totalRolesShown < 6
-                        ? 'Only roles with strong evidence are shown'
-                        : 'Only roles with evidence-based scores > 25% shown'}
-                </p>
             </div>
         </div>
     );
