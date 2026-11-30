@@ -109,7 +109,7 @@ describe('Results page', () => {
 
     fireEvent.click(screen.getByText(/Copy All Bullets/i));
     await waitFor(() => {
-      const toasts = screen.getAllByText(/Copied to clipboard!/i);
+      const toasts = screen.getAllByText(/Copied to clipboard/i);
       expect(toasts).toHaveLength(1);
     });
   });
