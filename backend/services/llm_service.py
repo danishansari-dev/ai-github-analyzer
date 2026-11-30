@@ -2,7 +2,7 @@ import os
 import json
 import logging
 from typing import Dict, List, Any
-from groq import Groq, BadRequestError
+from groq import Groq, BadRequestError, NotFoundError
 from dotenv import load_dotenv
 
 # Load local .env only outside Vercel — never ship secrets via uploaded .env files
@@ -35,38 +35,87 @@ class LLMService:
         text = text.replace("```json", "").replace("```", "").strip()
         return json.loads(text)
 
+    def _resolve_candidate_models(self) -> List[str]:
+        """
+        Returns ordered Groq model IDs to try, preferring GROQ_MODEL if set.
+        Falls back to other active Groq models when a key lacks access to the default model.
+        """
+        preferred = (os.getenv("GROQ_MODEL") or "").strip()
+        defaults = [
+            "llama-3.3-70b-versatile",
+            "qwen/qwen3.8-27b",
+            "llama-3.1-8b-instant",
+        ]
+        if preferred:
+            return [preferred] + [m for m in defaults if m != preferred]
+        return defaults
+
+    def _discover_available_model(self, excluded: set) -> str | None:
+        """Queries Groq /models endpoint to find any accessible text-generation model."""
+        try:
+            models = self.client.models.list()
+            for m in getattr(models, "data", []) or []:
+                mid = getattr(m, "id", "") or ""
+                lower = mid.lower()
+                if not mid or mid in excluded:
+                    continue
+                if any(skip in lower for skip in ("whisper", "guard", "tts", "safeguard", "orpheus")):
+                    continue
+                return mid
+        except Exception:
+            pass
+        return None
+
     def _call_groq_with_retry(self, system_prompt: str, user_prompt: str) -> Any:
         """
         Helper method to call Groq and parse the JSON response.
-        Retries once on JSONDecodeError or Groq BadRequestError (e.g. json_validate_failed).
+        Retries once on JSONDecodeError or BadRequestError, and falls back across
+        accessible Groq models if the configured model returns 404 NotFoundError.
         @param system_prompt - Instructions for the model's behavior
         @param user_prompt - The specific data to analyze
         @returns Parsed Python object (dict or list)
         """
+        candidates = list(self._resolve_candidate_models())
+        tried = set()
         response_text = ""
-        for attempt in range(2):
-            try:
-                # 4096 max_tokens prevents truncation when returning 60+ role scores + resume bullets
-                response = self.client.chat.completions.create(
-                    model="llama-3.3-70b-versatile",
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt}
-                    ],
-                    response_format={"type": "json_object"},
-                    max_tokens=4096
-                )
 
-                response_text = response.choices[0].message.content or ""
-                print(f"  [groq] Raw response (first 200 chars): {response_text[:200]}")
-                return self._parse_json_response(response_text)
+        idx = 0
+        while idx < len(candidates):
+            model_name = candidates[idx]
+            idx += 1
+            tried.add(model_name)
 
-            except (json.JSONDecodeError, BadRequestError) as e:
-                logging.warning(f"Groq JSON generation/parsing failed on attempt {attempt + 1}: {e}")
-                if attempt == 1:
-                    raise Exception(f"Failed to parse JSON from Groq after retry: {str(e)[:200]}")
-            except Exception as e:
-                raise Exception(f"Groq API error: {str(e)}")
+            for attempt in range(2):
+                try:
+                    response = self.client.chat.completions.create(
+                        model=model_name,
+                        messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt}
+                        ],
+                        response_format={"type": "json_object"},
+                        max_tokens=4096
+                    )
+
+                    response_text = response.choices[0].message.content or ""
+                    print(f"  [groq:{model_name}] Raw response (first 200 chars): {response_text[:200]}")
+                    return self._parse_json_response(response_text)
+
+                except NotFoundError as e:
+                    logging.warning(f"Groq model '{model_name}' unavailable (404): {e}")
+                    if idx == len(candidates):
+                        discovered = self._discover_available_model(tried)
+                        if discovered:
+                            candidates.append(discovered)
+                    break
+                except (json.JSONDecodeError, BadRequestError) as e:
+                    logging.warning(f"Groq JSON generation/parsing failed on attempt {attempt + 1}: {e}")
+                    if attempt == 1:
+                        raise Exception(f"Failed to parse JSON from Groq after retry: {str(e)[:200]}")
+                except Exception as e:
+                    raise Exception(f"Groq API error: {str(e)}")
+
+        raise Exception(f"No accessible Groq model found (tried: {', '.join(candidates)})")
 
     def analyze_all(self, profile_data: Dict[str, Any], repos: List[Dict[str, Any]], repos_with_readmes: List[Dict[str, Any]], roast: bool = False) -> Dict[str, Any]:
         """
