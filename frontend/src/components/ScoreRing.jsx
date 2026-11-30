@@ -1,4 +1,4 @@
-import { useMemo, useId, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 
 /**
  * ScoreRing component that displays a circular progress ring with a clamped score.
@@ -18,51 +18,47 @@ const ScoreRing = ({ score }) => {
         return () => cancelAnimationFrame(raf);
     }, [safeScore]);
 
-    const getScoreGradient = useMemo(() => (value) => {
-        if (value <= 40) return { from: '#fb923c', to: '#ef4444' };
-        if (value <= 69) return { from: '#facc15', to: '#fb923c' };
-        if (value <= 84) return { from: '#facc15', to: '#22c55e' };
-        return { from: '#22c55e', to: '#22d3ee' };
-    }, []);
+    const strokeColor = useMemo(() => {
+        if (safeScore <= 40) return '#e5484d';
+        if (safeScore <= 69) return '#f59e0b';
+        if (safeScore <= 84) return '#3b82f6';
+        return '#4cc38a';
+    }, [safeScore]);
 
-    const { from: scoreFrom, to: scoreTo } = getScoreGradient(safeScore);
-    const gradientId = useId();
-
-    const radius = 82;
+    const radius = 78;
     const circumference = 2 * Math.PI * radius;
 
     return (
         <div className="relative w-44 h-44 flex items-center justify-center">
-            <svg className="absolute inset-0 w-full h-full transform -rotate-90">
-                <defs>
-                    <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor={scoreFrom} />
-                        <stop offset="100%" stopColor={scoreTo} />
-                    </linearGradient>
-                </defs>
+            <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 176 176">
                 <circle
-                    cx="88" cy="88" r={radius}
+                    cx="88"
+                    cy="88"
+                    r={radius}
                     fill="none"
-                    className="stroke-gray-800/50"
-                    strokeWidth="10"
+                    stroke="rgba(238, 240, 245, 0.08)"
+                    strokeWidth="8"
                 />
                 <circle
-                    cx="88" cy="88" r={radius}
+                    cx="88"
+                    cy="88"
+                    r={radius}
                     fill="none"
-                    stroke={`url(#${gradientId})`}
-                    strokeWidth="10"
+                    stroke={strokeColor}
+                    strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={circumference}
                     strokeDashoffset={circumference - (circumference * displayRatio) / 100}
-                    style={{ transition: 'stroke-dashoffset 1.2s ease-out' }}
+                    style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1)' }}
                 />
             </svg>
             <div className="z-10 flex flex-col items-center">
-                <div className="flex items-baseline font-black leading-none">
-                    <span className="text-6xl tracking-tight" style={{ color: scoreFrom }}>
-                        {safeScore}
-                    </span>
-                </div>
+                <span className="font-mono text-5xl font-medium tracking-tight tabular-nums text-[#eef0f5]">
+                    {safeScore}
+                </span>
+                <span className="font-mono text-[11px] text-[#7a8296] mt-1 tabular-nums">
+                    / 100
+                </span>
             </div>
         </div>
     );
