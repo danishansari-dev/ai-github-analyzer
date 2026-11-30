@@ -307,10 +307,14 @@ async def analyze_user(username: str, response: Response, mode: str = Query("nor
         error_msg = str(e).lower()
         if "rate limit" in error_msg:
             raise HTTPException(status_code=429, detail="API rate limit exceeded. Please try again later.")
+        if "invalid_api_key" in error_msg or "invalid api key" in error_msg or ("groq" in error_msg and "401" in error_msg):
+            raise HTTPException(status_code=502, detail="AI service authentication failed. Please check GROQ_API_KEY.")
+        if "bad credentials" in error_msg or ("github" in error_msg and "401" in error_msg):
+            raise HTTPException(status_code=502, detail="GitHub authentication failed. Please check GITHUB_TOKEN.")
 
         safe = re.sub(r"(ghp_|gsk_|github_pat_)[A-Za-z0-9_]+", "[REDACTED]", str(e))
         print(f"[analyze] Unexpected error for '{clean_username}': {type(e).__name__}: {safe}")
         raise HTTPException(
             status_code=500,
-            detail="Failed to analyze profile. Please try again later.",
+            detail=f"Analysis failed ({type(e).__name__}).",
         )
