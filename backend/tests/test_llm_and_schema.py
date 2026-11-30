@@ -1,12 +1,35 @@
 import json
 from types import SimpleNamespace
-from groq import BadRequestError
+from groq import BadRequestError, NotFoundError
 import httpx
 from fastapi.testclient import TestClient
 
 from main import app
 from routers import analyze as analyze_router
 from services.llm_service import LLMService
+
+
+def test_call_groq_falls_back_on_model_not_found():
+    """Ensure _call_groq_with_retry falls back to another Groq model on 404 NotFoundError."""
+    svc = LLMService.__new__(LLMService)
+    seen_models = []
+
+    class _FakeCompletions:
+        def create(self, **kwargs):
+            seen_models.append(kwargs["model"])
+            if kwargs["model"] == "llama-3.3-70b-versatile":
+                req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+                resp = httpx.Response(404, request=req)
+                raise NotFoundError("model not found", response=resp, body=None)
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content='{"ok": true}'))]
+            )
+
+    svc.client = SimpleNamespace(chat=SimpleNamespace(completions=_FakeCompletions()))
+    result = svc._call_groq_with_retry("sys", "usr")
+    assert result == {"ok": True}
+    assert len(seen_models) == 2
+    assert seen_models[0] == "llama-3.3-70b-versatile"
 
 
 def test_call_groq_retries_on_bad_request_json_validate_failed():
