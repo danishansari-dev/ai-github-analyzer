@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
+import { Copy, Check, ArrowUpRight } from 'lucide-react';
 
 /**
- * ResumeBullets — Renders AI-generated resume bullet points grouped by project,
- * each with individual copy buttons and a global "Copy All" action.
+ * ResumeBullets — Renders generated resume bullet points grouped by project,
+ * each with individual copy buttons and a global "Copy all" action.
  * @param {{ resume_bullets: Array, onCopy?: () => void }} props - Component props
  * @returns {JSX.Element} Resume bullets section
  */
@@ -58,30 +59,45 @@ function ResumeBullets({ resume_bullets, onCopy }) {
     };
 
     return (
-        <div className="p-8 rounded-2xl border border-white/5 bg-white/[0.02]">
-            {/* Header row with title and copy-all button */}
-            <div className="flex items-center justify-between mb-8">
-                <h2 className="text-2xl font-bold text-white">📝 Your Resume Bullets — Ready to Copy</h2>
+        <div>
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+                <div>
+                    <h2 className="text-lg font-medium text-[#eef0f5]">Resume bullets</h2>
+                    <p className="text-xs text-[#7a8296] mt-1">
+                        Ready to paste into a CV or project summary
+                    </p>
+                </div>
                 <button
+                    type="button"
                     onClick={copyAll}
-                    className="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-gray-300 hover:bg-white/10 hover:text-white transition-all duration-200 cursor-pointer"
+                    className="h-9 px-3.5 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.08] text-xs font-medium text-[#eef0f5] hover:border-[#eef0f5]/[0.16] transition-colors duration-150 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                    {copiedAll ? '✓ Copied!' : 'Copy All Bullets'}
+                    {copiedAll ? (
+                        <>
+                            <Check size={14} strokeWidth={1.5} className="text-[#4cc38a]" />
+                            <span>Copied</span>
+                        </>
+                    ) : (
+                        <>
+                            <Copy size={14} strokeWidth={1.5} className="text-[#7a8296]" />
+                            <span>Copy all bullets</span>
+                        </>
+                    )}
                 </button>
             </div>
 
-            {/* Project-grouped bullets */}
             <div className="space-y-8">
                 {(resume_bullets || []).map((project, projectIndex) => (
                     <div key={projectIndex}>
-                        <h3 className="text-lg font-semibold text-white mb-4">
+                        <h3 className="font-mono text-sm font-medium text-[#eef0f5] mb-3">
                             <a
                                 href={project.repo_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="hover:text-blue-400 transition-colors"
+                                className="inline-flex items-center gap-1 hover:text-[#60a5fa] transition-colors duration-150"
                             >
-                                {project.project_name} <span className="text-gray-600">↗</span>
+                                <span>{project.project_name}</span>
+                                <ArrowUpRight size={13} strokeWidth={1.5} className="text-[#7a8296]" />
                             </a>
                         </h3>
 
@@ -93,14 +109,17 @@ function ResumeBullets({ resume_bullets, onCopy }) {
                                 return (
                                     <li
                                         key={bulletIndex}
-                                        className="group flex items-start gap-3 pl-4 border-l-2 border-blue-500/30 hover:border-blue-500 transition-colors"
+                                        className="group flex items-start gap-3 pl-3.5 border-l-2 border-[#eef0f5]/[0.1] hover:border-[#3b82f6] transition-colors duration-150"
                                     >
-                                        <span className="flex-1 text-gray-300 leading-relaxed">{bullet}</span>
+                                        <span className="flex-1 text-sm text-[#a3a9b8] leading-relaxed">
+                                            {bullet}
+                                        </span>
                                         <button
+                                            type="button"
                                             onClick={() => copyBullet(bullet, uniqueKey)}
-                                            className="shrink-0 mt-0.5 px-2 py-1 rounded text-xs text-gray-500 hover:text-white hover:bg-white/10 opacity-0 group-hover:opacity-100 transition-all duration-200 cursor-pointer"
+                                            className="shrink-0 mt-0.5 px-2 py-1 rounded-md text-xs font-mono text-[#7a8296] hover:text-[#eef0f5] hover:bg-[#1a1e28] opacity-0 group-hover:opacity-100 transition-opacity duration-150 cursor-pointer"
                                         >
-                                            {isCopied ? '✓' : 'Copy'}
+                                            {isCopied ? 'Copied' : 'Copy'}
                                         </button>
                                     </li>
                                 );
@@ -110,10 +129,9 @@ function ResumeBullets({ resume_bullets, onCopy }) {
                 ))}
             </div>
 
-            {/* Fallback toast only when parent did not supply onCopy */}
             {copiedAll && !onCopy && (
-                <div className="fixed bottom-6 right-6 px-4 py-2 rounded-lg bg-green-500/90 text-white text-sm font-medium animate-bounce z-50">
-                    Copied to clipboard!
+                <div className="fixed bottom-6 right-6 px-4 py-2 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.14] text-[#eef0f5] text-xs font-mono z-50">
+                    Copied to clipboard
                 </div>
             )}
         </div>
