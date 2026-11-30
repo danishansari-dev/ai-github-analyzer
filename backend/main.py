@@ -12,8 +12,7 @@ from urllib.parse import quote
 if os.getenv("VERCEL") != "1":
     load_dotenv()
 
-# This file exists to act as the primary ASGI entry point for our server,
-# tying together our routers, middlewares, and global configurations.
+# Primary ASGI entry point for the FastAPI server (routers, middleware, OG tags).
 app = FastAPI(
     title="AI GitHub Analyzer API",
     version="1.0.0"
