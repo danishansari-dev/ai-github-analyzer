@@ -316,5 +316,5 @@ async def analyze_user(username: str, response: Response, mode: str = Query("nor
         print(f"[analyze] Unexpected error for '{clean_username}': {type(e).__name__}: {safe}")
         raise HTTPException(
             status_code=500,
-            detail=f"Analysis failed ({type(e).__name__}).",
+            detail=f"Analysis failed ({type(e).__name__}): {safe[:160]}",
         )
