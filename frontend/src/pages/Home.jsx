@@ -1,13 +1,54 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+    Search,
+    ArrowRight,
+    Flame,
+    Terminal,
+    Cpu,
+    FileText,
+    GitBranch,
+    Star,
+    GitCommitHorizontal,
+    ArrowUpRight,
+} from 'lucide-react';
 
 // Use production API URL if available, else fallback to empty string (Vite proxy)
 const apiUrl = import.meta.env.VITE_API_URL || '';
 
+const SAMPLE_ROLE_FIT = [
+    { role: 'ML Engineer', score: 84, primary: true },
+    { role: 'Backend Dev', score: 61, primary: false },
+    { role: 'Full Stack', score: 48, primary: false },
+];
+
+const SAMPLE_STACK = ['Python', 'React', 'TypeScript', 'FastAPI', 'Docker'];
+
+const STEPS = [
+    {
+        step: '01',
+        Icon: Terminal,
+        title: 'Enter a username',
+        desc: 'Type any public GitHub handle or paste a profile URL. No OAuth or sign-in required.',
+    },
+    {
+        step: '02',
+        Icon: Cpu,
+        title: 'Inspect the codebase',
+        desc: 'Repositories, READMEs, language shares, and commit activity are analyzed in one pass.',
+    },
+    {
+        step: '03',
+        Icon: FileText,
+        title: 'Export your dossier',
+        desc: 'Get role-fit scores, stack breakdown, and copy-ready resume bullets in one link.',
+    },
+];
+
 /**
- * Home page — the landing page for the AI GitHub Analyzer.
- * Contains a hero section with roast mode toggle, live counter,
- * "how it works" steps, and a sample preview.
+ * Home page — the landing page for the GitHub Profile Analyzer.
+ * Pairs a concise search hero with a live-style sample dossier preview.
+ * @returns {JSX.Element} Landing page
  */
 function Home() {
     const [username, setUsername] = useState('');
@@ -20,7 +61,7 @@ function Home() {
 
     /**
      * Fetches the total analysis count and visitor count from the backend on mount,
-     * then kicks off a count-up animation from 0 to the real values.
+     * then runs a short count-up animation to the real values.
      */
     useEffect(() => {
         fetch(`${apiUrl}/api/stats`)
@@ -38,26 +79,19 @@ function Home() {
             });
     }, []);
 
-    // Animate the counters from 0 over ~1.5 seconds
     useEffect(() => {
         if (totalAnalyzed === 0 && totalVisitors === 0) return;
 
-        const duration = 1500;
-        const steps = 40;
+        const duration = 1200;
+        const steps = 36;
         const incrementAnalyzed = totalAnalyzed / steps;
         const incrementVisitors = totalVisitors / steps;
-        let currentAnalyzed = 0;
-        let currentVisitors = 0;
         let step = 0;
 
         const timer = setInterval(() => {
             step++;
-            currentAnalyzed = Math.min(Math.round(incrementAnalyzed * step), totalAnalyzed);
-            currentVisitors = Math.min(Math.round(incrementVisitors * step), totalVisitors);
-
-            setDisplayAnalyzed(currentAnalyzed);
-            setDisplayVisitors(currentVisitors);
-
+            setDisplayAnalyzed(Math.min(Math.round(incrementAnalyzed * step), totalAnalyzed));
+            setDisplayVisitors(Math.min(Math.round(incrementVisitors * step), totalVisitors));
             if (step >= steps) clearInterval(timer);
         }, duration / steps);
 
@@ -87,330 +121,311 @@ function Home() {
         }
     };
 
-    /**
-     * Registers the CSS Houdini PaintWorklet and implements mouse tracking
-     * for the ring particles background effect.
-     */
-    useEffect(() => {
-        // Register the Houdini PaintWorklet
-        if ('paintWorklet' in CSS) {
-            // Guard to prevent multiple registrations
-            if (!Object.prototype.hasOwnProperty.call(window, 'ringParticlesRegistered')) {
-                Promise.resolve(
-                    CSS.paintWorklet.addModule(
-                        'https://unpkg.com/css-houdini-ringparticles/dist/ringparticles.js'
-                    )
-                ).catch(() => {
-                    // Ignore CDN failures so background effect degrades gracefully
-                });
-                window.ringParticlesRegistered = true;
-            }
-
-            let isInteractive = false;
-            const $welcome = document.querySelector('#welcome');
-            if (!$welcome) return;
-
-            const onPointerMove = (e) => {
-                if (!isInteractive) {
-                    $welcome.classList.add('interactive');
-                    isInteractive = true;
-                }
-                $welcome.style.setProperty('--ring-x', (e.clientX / window.innerWidth) * 100);
-                $welcome.style.setProperty('--ring-y', (e.clientY / window.innerHeight) * 100);
-                $welcome.style.setProperty('--ring-interactive', 1);
-            };
-
-            const onPointerLeave = () => {
-                $welcome.classList.remove('interactive');
-                isInteractive = false;
-                $welcome.style.setProperty('--ring-x', 50);
-                $welcome.style.setProperty('--ring-y', 50);
-                $welcome.style.setProperty('--ring-interactive', 0);
-            };
-
-            $welcome.addEventListener('pointermove', onPointerMove);
-            $welcome.addEventListener('pointerleave', onPointerLeave);
-
-            return () => {
-                $welcome.removeEventListener('pointermove', onPointerMove);
-                $welcome.removeEventListener('pointerleave', onPointerLeave);
-            };
-        }
-    }, []);
-
     return (
-        <div className="relative min-h-screen bg-[#0a0a0f] text-white">
-            <div className="relative z-10">
-                {/* ===== HERO SECTION — background scoped here so sections below are not covered */}
-                <section id="welcome" className="relative min-h-screen overflow-hidden w-full flex flex-col items-center justify-center text-center px-6 cursor-crosshair">
-                    {/* Gradient background orbs for visual depth — purely decorative */}
-                    <div className="absolute top-1/4 -left-32 w-96 h-96 bg-blue-600/20 rounded-full blur-[128px] pointer-events-none z-0" />
-                    <div className="absolute bottom-1/4 -right-32 w-96 h-96 bg-violet-600/20 rounded-full blur-[128px] pointer-events-none z-0" />
-
-                    <div className="relative z-10 text-center w-full max-w-4xl mx-auto">
-                        <h1 className="text-6xl md:text-7xl lg:text-8xl font-black leading-[1.1] text-center bg-gradient-to-b from-white via-white to-white/40 bg-clip-text text-transparent tracking-tight">
-                            See What Your Code Says
-                            <br />
-                            <span className="bg-gradient-to-r from-blue-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
-                                About You.
-                            </span>
-                        </h1>
-
-                        <p className="mt-6 text-lg md:text-xl text-gray-400 max-w-xl mx-auto text-center leading-relaxed">
-                        Enter any GitHub username to get your tech stack analysis, career role fit across 50+ roles, and GitHub stats dashboard.
-                    </p>
-
-                    {/* Live counters — animates from 0 on page load */}
-                    {(totalAnalyzed > 0 || totalVisitors > 0) && (
-                        <div className="mt-4 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-8 text-sm font-medium tracking-wide">
-                            {totalVisitors > 0 && (
-                                <p className="text-gray-400">
-                                    <span className="w-2 h-2 rounded-full bg-green-400 inline-block mr-1.5" />
-                                    {displayVisitors.toLocaleString()} developers visited
-                                </p>
-                            )}
-                            {totalAnalyzed > 0 && (
-                                <p className="text-gray-500">
-                                    <span className="w-2 h-2 rounded-full bg-green-400 inline-block mr-1.5" />
-                                    {displayAnalyzed.toLocaleString()} profiles analyzed
-                                </p>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Search form */}
-                    <form onSubmit={handleAnalyze} className="mt-10 max-w-xl w-full mx-auto group relative">
-                        <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl blur opacity-20 group-focus-within:opacity-40 transition duration-500" />
-                        <div className="relative flex items-center gap-2 bg-[#0d0d12]/80 backdrop-blur-xl rounded-2xl border border-white/10 p-2 focus-within:border-blue-500/50 focus-within:ring-4 focus-within:ring-blue-500/10 transition-all duration-500 shadow-2xl">
-                            <div className="pl-4 text-gray-400 group-focus-within:text-blue-400 transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-                                    <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
-                                </svg>
-                            </div>
-                            <input
-                                id="github-username-input"
-                                type="text"
-                                value={username}
-                                onChange={(e) => setUsername(e.target.value)}
-                                placeholder="Enter GitHub username..."
-                                className="bg-transparent flex-1 px-2 py-3 text-base md:text-lg text-white placeholder-gray-500 outline-none"
-                            />
-                            <button
-                                id="analyze-button"
-                                type="submit"
-                                className="rounded-xl px-8 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-base transition-all duration-300 hover:shadow-[0_0_25px_rgba(37,99,235,0.5)] cursor-pointer whitespace-nowrap active:scale-95"
-                            >
-                                Analyze →
-                            </button>
-                        </div>
-                    </form>
-
-                    {/* Roast Mode toggle */}
-                    <div className="mt-5 flex items-center justify-center gap-3">
-                        <span className={`text-sm transition-colors ${!isRoastMode ? 'text-gray-200 font-medium' : 'text-gray-600'}`}>Normal</span>
-                        <button
-                            type="button"
-                            onClick={() => setIsRoastMode(!isRoastMode)}
-                            className={`relative w-16 h-8 rounded-full border transition-colors duration-300 cursor-pointer ${isRoastMode ? 'bg-orange-500/90 border-orange-400' : 'bg-white/10 border-white/20'
-                                }`}
-                            aria-label="Toggle roast mode"
-                        >
-                            <span
-                                className={`absolute top-0.5 left-0.5 w-7 h-7 rounded-full bg-white shadow-md transition-transform duration-300 ${isRoastMode ? 'translate-x-8' : 'translate-x-0'
-                                    }`}
-                            />
-                        </button>
-                        <span className={`text-sm transition-colors flex items-center gap-1 ${isRoastMode ? 'text-orange-400 font-semibold' : 'text-gray-600'}`}>
-                            <span>🔥</span>
-                            <span>Roast Me</span>
+        <div className="min-h-screen bg-[#0b0d14] text-[#eef0f5] flex flex-col">
+            {/* Top navigation bar */}
+            <header className="h-14 border-b border-[#eef0f5]/[0.08] bg-[#0b0d14]">
+                <div className="max-w-6xl mx-auto h-full px-6 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                        <span className="w-7 h-7 rounded-md bg-[#11141c] border border-[#eef0f5]/[0.08] flex items-center justify-center text-[#60a5fa]">
+                            <GitBranch size={15} strokeWidth={1.5} />
+                        </span>
+                        <span className="text-[15px] font-medium tracking-[-0.01em] text-[#eef0f5]">
+                            GitHub Analyzer
                         </span>
                     </div>
+
+                    <nav className="flex items-center gap-6 text-sm text-[#a3a9b8]">
+                        <a
+                            href="#how-it-works"
+                            className="hidden sm:inline hover:text-[#eef0f5] transition-colors duration-150"
+                        >
+                            How it works
+                        </a>
+                        <a
+                            href="https://github.com/danishansari-dev/ai-github-analyzer"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 hover:text-[#eef0f5] transition-colors duration-150"
+                        >
+                            <span>Source</span>
+                            <ArrowUpRight size={14} strokeWidth={1.5} className="text-[#7a8296]" />
+                        </a>
+                    </nav>
                 </div>
-            </section>
+            </header>
 
-            {/* ===== HOW IT WORKS ===== */}
-            <section className="py-24 px-4 border-t border-white/5">
-                <div className="max-w-5xl mx-auto">
-                    <h2 className="text-3xl md:text-4xl font-bold text-center mb-16 bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
-                        How It Works
-                    </h2>
+            {/* Hero section */}
+            <main className="flex-1">
+                <section className="max-w-6xl mx-auto px-6 pt-14 pb-20 lg:pt-24 lg:pb-28">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+                        {/* Left: Value proposition & input */}
+                        <div className="lg:col-span-6 flex flex-col items-start text-left">
+                            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#11141c] border border-[#eef0f5]/[0.08] font-mono text-xs text-[#a3a9b8] mb-6">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#3b82f6]" />
+                                <span>Public profile dossier</span>
+                            </div>
 
-                    <div className="relative">
-                        <div className="hidden md:block absolute inset-x-8 top-1/2 -translate-y-1/2 border-t border-dashed border-white/10 pointer-events-none" />
-                        <div className="grid md:grid-cols-3 gap-8 relative">
-                        {[
-                            {
-                                step: '01',
-                                icon: '🔍',
-                                title: 'Enter Your Username',
-                                desc: 'Just type your GitHub username. No sign-in, no permissions, no OAuth required.',
-                            },
-                            {
-                                step: '02',
-                                icon: '🤖',
-                                title: 'AI Reads Your Code',
-                                desc: 'Groq AI analyzes your repos, READMEs, languages, and project structures.',
-                            },
-                            {
-                                step: '03',
-                                icon: '📊',
-                                title: 'Get Your Report',
-                                desc: 'Receive your tech stack analysis, career match scores, and GitHub stats — shareable in one click.',
-                            },
-                        ].map((item) => (
-                            <div
-                                key={item.step}
-                                className="group relative p-10 rounded-[2rem] border border-white/5 bg-[#0f0f15] hover:bg-[#15151e] hover:-translate-y-2 hover:border-white/10 transition-all duration-500 overflow-hidden"
-                            >
-                                <div className="absolute top-0 right-0 p-8 opacity-[0.03] group-hover:opacity-[0.07] transition-opacity">
-                                    <span className="text-8xl font-black italic">{item.step}</span>
+                            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-medium tracking-[-0.03em] leading-[1.06] text-[#eef0f5]">
+                                Read what your GitHub actually proves
+                            </h1>
+
+                            <p className="mt-5 text-base sm:text-lg text-[#a3a9b8] max-w-[34rem] leading-[1.6]">
+                                Enter any GitHub username or profile URL to inspect tech stack depth, career fit across 50+ engineering roles, and resume-ready project bullets.
+                            </p>
+
+                            {/* Search form */}
+                            <form onSubmit={handleAnalyze} className="mt-8 w-full max-w-lg">
+                                <div className="flex items-center gap-2 bg-[#11141c] rounded-[10px] border border-[#eef0f5]/[0.1] p-1.5 focus-within:border-[#3b82f6]/70 focus-within:ring-2 focus-within:ring-[#3b82f6]/15 transition-[border-color,box-shadow] duration-150">
+                                    <div className="pl-3 text-[#7a8296] shrink-0">
+                                        <Search size={16} strokeWidth={1.5} />
+                                    </div>
+                                    <input
+                                        id="github-username-input"
+                                        type="text"
+                                        value={username}
+                                        onChange={(e) => setUsername(e.target.value)}
+                                        placeholder="Enter GitHub username"
+                                        className="bg-transparent flex-1 min-w-0 px-2 py-2.5 text-sm font-mono text-[#eef0f5] placeholder-[#7a8296] outline-none"
+                                    />
+                                    <button
+                                        id="analyze-button"
+                                        type="submit"
+                                        className="h-10 px-4 sm:px-5 rounded-lg bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium text-sm inline-flex items-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-colors duration-150 active:scale-[0.98] cursor-pointer shrink-0"
+                                    >
+                                        <span>Analyze</span>
+                                        <ArrowRight size={15} strokeWidth={1.5} />
+                                    </button>
                                 </div>
-                                <span className="text-xs font-mono tracking-widest text-blue-400 mb-6 block uppercase">{item.step} — Process</span>
-                                <span className="text-5xl block mb-6 filter drop-shadow-[0_0_8px_rgba(255,255,255,0.2)]">{item.icon}</span>
-                                <h3 className="text-2xl font-bold mb-3 text-white tracking-tight">{item.title}</h3>
-                                <p className="text-gray-400 leading-relaxed text-sm md:text-base">{item.desc}</p>
-                            </div>
-                        ))}
-                        </div>
-                    </div>
-                </div>
-            </section>
+                            </form>
 
-            {/* ===== SAMPLE PREVIEW ===== */}
-            {/* Show realistic fake data so visitors understand the output before trying */}
-            <section className="py-24 px-4 border-t border-white/5">
-                <div className="max-w-5xl mx-auto">
-                    <h2 className="text-3xl md:text-4xl font-bold text-center mb-4 bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
-                        What You'll Get
-                    </h2>
-                    <p className="text-gray-400 text-center mb-16 text-lg">A sneak peek at your personalized analysis report.</p>
-
-                    <div className="grid md:grid-cols-3 gap-6">
-                        {/* Stack Analysis Preview */}
-                        <div className="p-6 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm">
-                            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Tech Stack</h3>
-                            <div className="flex flex-wrap gap-2 mb-4">
-                                {['Python', 'React', 'TypeScript', 'FastAPI', 'Docker'].map((tech) => {
-                                    const styles = {
-                                        Python: { bg: '#FFD43B', color: '#000000' },
-                                        React: { bg: '#61DAFB', color: '#0B1120' },
-                                        TypeScript: { bg: '#3178C6', color: '#FFFFFF' },
-                                        FastAPI: { bg: '#059669', color: '#ECFDF5' },
-                                        Docker: { bg: '#2496ED', color: '#E0F2FE' }
-                                    }[tech] || { bg: '#1f2937', color: '#E5E7EB' };
-                                    return (
+                            {/* Roast mode toggle & live stats */}
+                            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+                                <div className="flex items-center gap-2.5">
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={isRoastMode}
+                                        aria-label="Toggle roast mode"
+                                        onClick={() => setIsRoastMode(!isRoastMode)}
+                                        className={`relative w-10 h-5.5 rounded-full border transition-colors duration-150 cursor-pointer ${
+                                            isRoastMode
+                                                ? 'bg-[#e5484d]/20 border-[#e5484d]/60'
+                                                : 'bg-[#1a1e28] border-[#eef0f5]/[0.1]'
+                                        }`}
+                                    >
                                         <span
-                                            key={tech}
-                                            className="px-3 py-1 rounded-full text-sm border border-white/20"
-                                            style={{ backgroundColor: styles.bg, color: styles.color }}
-                                        >
-                                            {tech}
-                                        </span>
-                                    );
-                                })}
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                                {['Machine Learning', 'Web Dev'].map((domain) => (
-                                    <span key={domain} className="px-3 py-1 rounded-full bg-purple-500/10 text-purple-300 text-sm border border-purple-500/30">
-                                        {domain}
+                                            className={`block w-4 h-4 rounded-full transition-transform duration-150 ${
+                                                isRoastMode
+                                                    ? 'translate-x-5 bg-[#e5484d]'
+                                                    : 'translate-x-0.5 bg-[#a3a9b8]'
+                                            }`}
+                                        />
+                                    </button>
+                                    <span className={`text-xs inline-flex items-center gap-1.5 transition-colors duration-150 ${isRoastMode ? 'text-[#eef0f5] font-medium' : 'text-[#7a8296]'}`}>
+                                        <Flame size={14} strokeWidth={1.5} className={isRoastMode ? 'text-[#e5484d]' : 'text-[#7a8296]'} />
+                                        <span>Roast mode</span>
                                     </span>
-                                ))}
+                                </div>
+
+                                {(totalVisitors > 0 || totalAnalyzed > 0) && (
+                                    <div className="flex items-center gap-4 font-mono text-xs text-[#7a8296] tabular-nums">
+                                        {totalVisitors > 0 && (
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
+                                                {displayVisitors.toLocaleString()} visited
+                                            </span>
+                                        )}
+                                        {totalAnalyzed > 0 && (
+                                            <span>{displayAnalyzed.toLocaleString()} analyzed</span>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         </div>
 
-                        {/* Role Fit Preview */}
-                        <div className="p-6 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm">
-                            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Role Fit</h3>
-                            <div className="space-y-3">
-                                {[
-                                    { role: 'ML Engineer', score: 84, gradient: 'linear-gradient(to right, #8b5cf6, #ec4899)' },
-                                    { role: 'Backend Dev', score: 61, gradient: 'linear-gradient(to right, #3b82f6, #22d3ee)' },
-                                    { role: 'Full Stack', score: 48, gradient: 'linear-gradient(to right, #06b6d4, #22c55e)' },
-                                ].map((item) => (
-                                    <div key={item.role}>
-                                        <div className="flex justify-between text-sm mb-1">
-                                            <span className="text-gray-300">{item.role}</span>
-                                            <span className="text-gray-400">{item.score}%</span>
-                                        </div>
-                                        <div className="w-full h-2 rounded-full bg-white/5 overflow-hidden">
-                                            <div
-                                                className="h-full rounded-full"
-                                                style={{ width: `${item.score}%`, backgroundImage: item.gradient }}
-                                                aria-hidden="true"
-                                                aria-label={`${item.role} ${item.score}%`}
-                                                role="presentation"
-                                                data-role={item.role}
-                                            />
-                                        </div>
+                        {/* Right: Sample dossier preview (the focal product visual) */}
+                        <div className="lg:col-span-6">
+                            <div className="rounded-2xl border border-[#eef0f5]/[0.08] bg-[#11141c] overflow-hidden">
+                                {/* Dossier header bar */}
+                                <div className="px-5 py-3.5 border-b border-[#eef0f5]/[0.08] bg-[#07080d] flex items-center justify-between gap-4">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <span className="w-2 h-2 rounded-full bg-[#4cc38a] shrink-0" />
+                                        <span className="font-mono text-xs text-[#eef0f5] truncate">
+                                            @danishansari-dev
+                                        </span>
+                                        <span className="px-2 py-0.5 rounded bg-[#1a1e28] border border-[#eef0f5]/[0.08] font-mono text-[11px] text-[#a3a9b8]">
+                                            Full stack
+                                        </span>
                                     </div>
-                                ))}
-                            </div>
-                        </div>
+                                    <div className="font-mono text-xs tabular-nums text-[#a3a9b8] shrink-0">
+                                        Score <span className="text-[#60a5fa] font-medium">82</span>/100
+                                    </div>
+                                </div>
 
-                        {/* Career Match Preview */}
-                        <div className="p-6 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm">
-                            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Career Match</h3>
-                            <div className="space-y-3">
-                                {[
-                                    { role: 'Full Stack Dev', score: 92, color: 'bg-blue-500' },
-                                    { role: 'ML Engineer', score: 84, color: 'bg-violet-500' },
-                                    { role: 'Cloud Engineer', score: 71, color: 'bg-cyan-500' },
-                                ].map((item) => (
-                                    <div key={item.role}>
-                                        <div className="flex justify-between text-sm mb-1">
-                                            <span className="text-gray-300">{item.role}</span>
-                                            <span className="text-gray-400">{item.score}%</span>
+                                {/* Dossier body */}
+                                <div className="p-6 space-y-6">
+                                    {/* Tech stack */}
+                                    <div>
+                                        <div className="flex items-center justify-between mb-2.5">
+                                            <span className="text-xs font-medium text-[#7a8296]">Detected stack</span>
+                                            <span className="font-mono text-[11px] text-[#7a8296] tabular-nums">5 primary</span>
                                         </div>
-                                        <div className="w-full h-2 rounded-full bg-white/5 overflow-hidden">
-                                            <div
-                                                className="h-full rounded-full"
-                                                style={{
-                                                    width: `${item.score}%`,
-                                                    backgroundImage:
-                                                        item.color === 'bg-blue-500'
-                                                            ? 'linear-gradient(to right, #3b82f6, #22d3ee)'
-                                                            : item.color === 'bg-violet-500'
-                                                            ? 'linear-gradient(to right, #8b5cf6, #ec4899)'
-                                                            : 'linear-gradient(to right, #06b6d4, #22c55e)'
-                                                }}
-                                            />
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {SAMPLE_STACK.map((tech) => (
+                                                <span
+                                                    key={tech}
+                                                    className="px-2.5 py-1 rounded-md bg-[#1a1e28] border border-[#eef0f5]/[0.08] font-mono text-xs text-[#eef0f5]"
+                                                >
+                                                    {tech}
+                                                </span>
+                                            ))}
                                         </div>
                                     </div>
-                                ))}
+
+                                    <div className="border-t border-[#eef0f5]/[0.08]" />
+
+                                    {/* Role fit bars */}
+                                    <div>
+                                        <div className="flex items-center justify-between mb-3">
+                                            <span className="text-xs font-medium text-[#7a8296]">Role fit</span>
+                                            <span className="font-mono text-[11px] text-[#7a8296]">Top 3 tracks</span>
+                                        </div>
+                                        <div className="space-y-3">
+                                            {SAMPLE_ROLE_FIT.map((item) => (
+                                                <div key={item.role}>
+                                                    <div className="flex justify-between items-center text-xs mb-1.5">
+                                                        <span className={item.primary ? 'text-[#eef0f5] font-medium' : 'text-[#a3a9b8]'}>
+                                                            {item.role}
+                                                        </span>
+                                                        <span className={`font-mono tabular-nums ${item.primary ? 'text-[#60a5fa]' : 'text-[#7a8296]'}`}>
+                                                            {item.score}%
+                                                        </span>
+                                                    </div>
+                                                    <div className="w-full h-1.5 rounded-sm bg-[#1a1e28] overflow-hidden">
+                                                        <div
+                                                            className={`h-full rounded-sm ${item.primary ? 'bg-[#3b82f6]' : 'bg-[#4b5563]'}`}
+                                                            style={{ width: `${item.score}%` }}
+                                                            aria-hidden="true"
+                                                            aria-label={`${item.role} ${item.score}%`}
+                                                            role="presentation"
+                                                            data-role={item.role}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="border-t border-[#eef0f5]/[0.08]" />
+
+                                    {/* Sample repository + resume bullet */}
+                                    <div className="rounded-lg bg-[#0b0d14] border border-[#eef0f5]/[0.08] p-4 space-y-2.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="font-mono text-xs font-medium text-[#eef0f5]">
+                                                ai-github-analyzer
+                                            </span>
+                                            <div className="flex items-center gap-3 font-mono text-[11px] text-[#7a8296] tabular-nums">
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Star size={12} strokeWidth={1.5} />
+                                                    5
+                                                </span>
+                                                <span className="inline-flex items-center gap-1">
+                                                    <GitCommitHorizontal size={12} strokeWidth={1.5} />
+                                                    185
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <p className="text-xs text-[#a3a9b8] leading-relaxed pl-3 border-l-2 border-[#3b82f6]/50">
+                                            Built a GitHub profile analyzer that maps repository languages and READMEs into role-fit scores and resume bullets.
+                                        </p>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
 
-            {/* ===== FOOTER ===== */}
-            <footer className="py-8 px-4 border-t border-white/5 text-center text-gray-500 text-sm">
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                    <span className="flex items-center gap-2">
-                        <a href="https://fastapi.tiangolo.com" target="_blank" rel="noopener noreferrer" className="border border-white/10 rounded px-2 py-0.5 text-xs hover:border-white/30 transition-colors cursor-pointer">
+                {/* How it works */}
+                <section id="how-it-works" className="border-t border-[#eef0f5]/[0.08] py-20">
+                    <div className="max-w-6xl mx-auto px-6">
+                        <div className="mb-10">
+                            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#eef0f5]">
+                                How it works
+                            </h2>
+                            <p className="mt-2 text-sm text-[#a3a9b8]">
+                                Three steps from a GitHub handle to a shareable engineering summary.
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 rounded-2xl border border-[#eef0f5]/[0.08] bg-[#11141c] divide-y md:divide-y-0 md:divide-x divide-[#eef0f5]/[0.08]">
+                            {STEPS.map((item) => {
+                                const Icon = item.Icon;
+                                return (
+                                    <div key={item.step} className="p-6 sm:p-8 flex flex-col">
+                                        <div className="flex items-center justify-between mb-6">
+                                            <span className="w-8 h-8 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.08] flex items-center justify-center text-[#a3a9b8]">
+                                                <Icon size={16} strokeWidth={1.5} />
+                                            </span>
+                                            <span className="font-mono text-xs text-[#7a8296] tabular-nums">
+                                                {item.step}
+                                            </span>
+                                        </div>
+                                        <h3 className="text-base font-medium text-[#eef0f5] mb-2">
+                                            {item.title}
+                                        </h3>
+                                        <p className="text-sm text-[#a3a9b8] leading-relaxed">
+                                            {item.desc}
+                                        </p>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </section>
+            </main>
+
+            {/* Footer */}
+            <footer className="border-t border-[#eef0f5]/[0.08] py-6">
+                <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#7a8296]">
+                    <div className="flex items-center gap-2 font-mono">
+                        <a
+                            href="https://fastapi.tiangolo.com"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-0.5 rounded bg-[#11141c] border border-[#eef0f5]/[0.08] hover:text-[#eef0f5] transition-colors duration-150"
+                        >
                             FastAPI
                         </a>
-                        <a href="https://groq.com" target="_blank" rel="noopener noreferrer" className="border border-white/10 rounded px-2 py-0.5 text-xs hover:border-white/30 transition-colors cursor-pointer">
-                            Groq AI
+                        <a
+                            href="https://groq.com"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-0.5 rounded bg-[#11141c] border border-[#eef0f5]/[0.08] hover:text-[#eef0f5] transition-colors duration-150"
+                        >
+                            Groq
                         </a>
-                        <a href="https://react.dev" target="_blank" rel="noopener noreferrer" className="border border-white/10 rounded px-2 py-0.5 text-xs hover:border-white/30 transition-colors cursor-pointer">
+                        <a
+                            href="https://react.dev"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-0.5 rounded bg-[#11141c] border border-[#eef0f5]/[0.08] hover:text-[#eef0f5] transition-colors duration-150"
+                        >
                             React
                         </a>
-                    </span>
+                    </div>
+
                     <a
                         href="https://github.com/danishansari-dev/ai-github-analyzer"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors text-xs"
+                        className="inline-flex items-center gap-1.5 text-[#a3a9b8] hover:text-[#eef0f5] transition-colors duration-150"
                     >
                         <span>View on GitHub</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
-                            <path d="M12 .5C5.648.5.5 5.648.5 12c0 5.088 3.292 9.395 7.868 10.918.575.106.786-.25.786-.556 0-.274-.01-1.002-.016-1.967-3.199.696-3.874-1.542-3.874-1.542-.523-1.328-1.278-1.681-1.278-1.681-1.044-.714.079-.699.079-.699 1.155.081 1.763 1.187 1.763 1.187 1.027 1.761 2.695 1.253 3.352.958.104-.744.402-1.253.73-1.541-2.553-.29-5.236-1.276-5.236-5.68 0-1.255.45-2.281 1.187-3.086-.119-.291-.515-1.462.112-3.049 0 0 .967-.31 3.17 1.18a10.98 10.98 0 0 1 2.886-.388c.979.005 1.966.132 2.886.388 2.201-1.49 3.166-1.18 3.166-1.18.63 1.587.235 2.758.116 3.049.74.805 1.186 1.831 1.186 3.086 0 4.417-2.688 5.386-5.252 5.67.414.357.781 1.066.781 2.148 0 1.551-.014 2.801-.014 3.183 0 .309.207.668.792.554C20.213 21.39 23.5 17.084 23.5 12 23.5 5.648 18.352.5 12 .5z" />
-                        </svg>
+                        <ArrowUpRight size={14} strokeWidth={1.5} />
                     </a>
                 </div>
             </footer>
-            </div>
         </div>
     );
 }
