@@ -1,6 +1,17 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { toPng } from 'html-to-image';
+import {
+    ArrowLeft,
+    Flame,
+    Share2,
+    Download,
+    Star,
+    AlertCircle,
+    Clock,
+    SearchX,
+    Check,
+} from 'lucide-react';
 import LoadingScreen from '../components/LoadingScreen';
 import ProfileCard from '../components/ProfileCard';
 import RepoShowcase from '../components/RepoShowcase';
@@ -19,8 +30,7 @@ const apiUrl = import.meta.env.VITE_API_URL || '';
 
 /**
  * Results page — Fetches analysis data from the backend for a given GitHub username
- * and renders the main result cards. Supports normal and roast modes, and includes
- * a shareable PNG card generator.
+ * and renders the profile dossier. Supports normal and roast modes, plus PNG export.
  * @returns {JSX.Element|null} Results dashboard
  */
 function Results() {
@@ -93,10 +103,10 @@ function Results() {
 
                     if (response.status === 404 || response.status === 422) {
                         setErrorCode(404);
-                        throw new Error(apiMessage || `We couldn't find GitHub user '@${username}'. Check the spelling and try again.`);
+                        throw new Error(apiMessage || `Could not find GitHub user @${username}. Check the spelling and try again.`);
                     } else if (response.status === 429) {
                         setErrorCode(429);
-                        throw new Error(apiMessage || 'GitHub API rate limit exceeded. Please try again in about an hour.');
+                        throw new Error(apiMessage || 'GitHub API rate limit exceeded. Try again in about an hour.');
                     } else {
                         setErrorCode(response.status);
                         throw new Error(apiMessage || `Server error ${response.status}: ${response.statusText}`);
@@ -112,7 +122,7 @@ function Results() {
                 if (!isCancelled) {
                     if (err.name === 'AbortError') {
                         setErrorCode(0);
-                        setError('Analysis is taking too long. Please try again.');
+                        setError('Analysis timed out. Please try again.');
                     } else {
                         setError(err.message || 'An unexpected error occurred.');
                     }
@@ -136,13 +146,13 @@ function Results() {
         window.open('https://github.com/danishansari-dev/ai-github-analyzer', '_blank');
         localStorage.setItem('has_starred', 'true');
         setStarRequired(false);
-        setStartTrigger(prev => prev + 1);
+        setStartTrigger((prev) => prev + 1);
     };
 
     const handleAlreadyStarred = () => {
         localStorage.setItem('has_starred', 'true');
         setStarRequired(false);
-        setStartTrigger(prev => prev + 1);
+        setStartTrigger((prev) => prev + 1);
     };
 
     /**
@@ -151,7 +161,7 @@ function Results() {
     const handleShareLink = async () => {
         try {
             await navigator.clipboard.writeText(window.location.href);
-            showToast('Link copied to clipboard!');
+            showToast('Link copied to clipboard');
         } catch {
             showToast('Could not copy link');
         }
@@ -165,7 +175,7 @@ function Results() {
         setDownloading(true);
         try {
             const dataUrl = await toPng(dashboardRef.current, {
-                backgroundColor: '#0a0a0a',
+                backgroundColor: '#0b0d14',
                 pixelRatio: 2,
                 cacheBust: true,
             });
@@ -173,7 +183,7 @@ function Results() {
             link.download = `${username}-github-analysis.png`;
             link.href = dataUrl;
             link.click();
-            showToast('Card downloaded!');
+            showToast('Card exported');
         } catch {
             showToast('Could not generate image');
         } finally {
@@ -186,7 +196,7 @@ function Results() {
         if (!Array.isArray(primaryStack) || primaryStack.length === 0) return [];
 
         const seen = new Set();
-        return primaryStack.filter(item => {
+        return primaryStack.filter((item) => {
             if (typeof item !== 'string' || !item.trim()) return false;
             const lower = item.toLowerCase();
             if (seen.has(lower)) return false;
@@ -200,54 +210,63 @@ function Results() {
     const roleScores = data?.role_fit?.scores || {};
     const hasRoleScores = Object.values(roleScores).some((score) => score > 25);
 
+    const summaryText =
+        data?.summary ||
+        data?.stack?.profile_summary ||
+        data?.ai_summary ||
+        data?.stack?.summary ||
+        data?.analysis?.summary ||
+        '';
+
     return (
-        <div className="min-h-screen bg-[#0a0a0a] text-white pb-[60px] scroll-smooth transition-opacity duration-300">
+        <div className="min-h-screen bg-[#0b0d14] text-[#eef0f5] pb-16 scroll-smooth">
             <style>
                 {`
                 @media print {
                     .no-print { display: none !important; }
                     body { background: white !important; color: black !important; }
-                    .print-card { 
-                        background: white !important; 
-                        border: 1px solid #e5e7eb !important; 
+                    .print-card {
+                        background: white !important;
+                        border: 1px solid #e5e7eb !important;
                         box-shadow: none !important;
                         break-inside: avoid;
                     }
-                    .text-gray-400, .text-gray-500, .text-gray-600 { color: #4b5563 !important; }
-                    .bg-white\\/\\[0\\.02\\], .bg-\\[\\#111111\\] { background: #f9fafb !important; }
-                    .border-white\\/5, .border-\\[\\#1f1f1f\\] { border-color: #e5e7eb !important; }
-                }
-
-                @keyframes fadeUp {
-                    from { opacity: 0; transform: translateY(20px); }
-                    to { opacity: 1; transform: translateY(0); }
                 }
                 `}
             </style>
 
-            <main className="w-full max-w-[1400px] mx-auto px-6 py-10 space-y-10">
+            <main className="w-full max-w-[1400px] mx-auto px-6 py-8 space-y-6">
                 {loading && !error && <LoadingScreen />}
 
                 {error && (
-                    <div className="p-12 rounded-2xl bg-red-500/5 border border-red-500/20 text-center max-w-xl mx-auto">
-                        <div className="text-5xl mb-6">
-                            {errorCode === 404 ? '🔍' : errorCode === 429 ? '⏳' : '😞'}
+                    <div className="p-10 rounded-2xl bg-[#11141c] border border-[#e5484d]/30 text-center max-w-lg mx-auto mt-12">
+                        <div className="w-11 h-11 rounded-lg bg-[#e5484d]/10 border border-[#e5484d]/20 text-[#e5484d] flex items-center justify-center mx-auto mb-5">
+                            {errorCode === 404 ? (
+                                <SearchX size={20} strokeWidth={1.5} />
+                            ) : errorCode === 429 ? (
+                                <Clock size={20} strokeWidth={1.5} />
+                            ) : (
+                                <AlertCircle size={20} strokeWidth={1.5} />
+                            )}
                         </div>
-                        <h2 className="text-2xl font-bold text-white mb-2">
-                            {errorCode === 404 ? 'User Not Found' : errorCode === 429 ? 'Rate Limited' : 'Analysis Failed'}
+                        <h2 className="text-xl font-medium text-[#eef0f5] mb-2">
+                            {errorCode === 404 ? 'User not found' : errorCode === 429 ? 'Rate limited' : 'Analysis failed'}
                         </h2>
-                        <p className="text-gray-400 mb-8">{error}</p>
+                        <p className="text-sm text-[#a3a9b8] mb-8 leading-relaxed">{error}</p>
                         <div className="flex flex-col sm:flex-row gap-3 justify-center">
                             <button
+                                type="button"
                                 onClick={() => navigate('/')}
-                                className="px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold transition-all cursor-pointer"
+                                className="h-9 px-4 rounded-lg bg-[#eef0f5] hover:bg-white text-[#0b0d14] text-sm font-medium transition-colors duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                             >
-                                ← Try Another
+                                <ArrowLeft size={15} strokeWidth={1.5} />
+                                <span>Try another</span>
                             </button>
                             {errorCode !== 404 && (
                                 <button
+                                    type="button"
                                     onClick={() => window.location.reload()}
-                                    className="px-8 py-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-gray-300 hover:bg-white/10 transition-all cursor-pointer"
+                                    className="h-9 px-4 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.08] text-sm font-medium text-[#eef0f5] hover:border-[#eef0f5]/[0.16] transition-colors duration-150 cursor-pointer"
                                 >
                                     Retry
                                 </button>
@@ -257,52 +276,58 @@ function Results() {
                 )}
 
                 {!loading && data && (
-                    <div className="space-y-10 animate-in fade-in duration-500">
+                    <div className="space-y-6 animate-in fade-in">
                         {/* Top action bar */}
-                        <div className="no-print flex flex-wrap items-center justify-between gap-3">
+                        <div className="no-print flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#eef0f5]/[0.08]">
                             <button
                                 type="button"
                                 onClick={() => navigate('/')}
-                                className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-semibold text-gray-300 hover:bg-white/10 hover:text-white transition-all cursor-pointer"
+                                className="h-9 px-3.5 rounded-lg bg-[#11141c] border border-[#eef0f5]/[0.08] text-sm font-medium text-[#a3a9b8] hover:text-[#eef0f5] hover:border-[#eef0f5]/[0.16] transition-colors duration-150 inline-flex items-center gap-2 cursor-pointer"
                             >
-                                ← Analyze Another
+                                <ArrowLeft size={15} strokeWidth={1.5} />
+                                <span>Analyze another</span>
                             </button>
+
                             <div className="flex flex-wrap items-center gap-2">
                                 <button
                                     type="button"
                                     onClick={() => navigate(`/results/${encodeURIComponent(username)}${isRoast ? '' : '?mode=roast'}`)}
-                                    className={`px-4 py-2 rounded-xl border text-sm font-semibold transition-all cursor-pointer ${
+                                    className={`h-9 px-3.5 rounded-lg border text-sm font-medium transition-colors duration-150 inline-flex items-center gap-1.5 cursor-pointer ${
                                         isRoast
-                                            ? 'bg-orange-500/20 border-orange-500/40 text-orange-300 hover:bg-orange-500/30'
-                                            : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white'
+                                            ? 'bg-[#e5484d]/15 border-[#e5484d]/40 text-[#eef0f5] hover:bg-[#e5484d]/20'
+                                            : 'bg-[#11141c] border-[#eef0f5]/[0.08] text-[#a3a9b8] hover:text-[#eef0f5] hover:border-[#eef0f5]/[0.16]'
                                     }`}
                                 >
-                                    {isRoast ? '✨ Switch to Normal' : '🔥 Roast Mode'}
+                                    <Flame size={14} strokeWidth={1.5} className={isRoast ? 'text-[#e5484d]' : 'text-[#7a8296]'} />
+                                    <span>{isRoast ? 'Switch to normal' : 'Roast mode'}</span>
                                 </button>
+
                                 <button
                                     type="button"
                                     onClick={handleShareLink}
-                                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-semibold text-gray-300 hover:bg-white/10 hover:text-white transition-all cursor-pointer"
+                                    className="h-9 px-3.5 rounded-lg bg-[#11141c] border border-[#eef0f5]/[0.08] text-sm font-medium text-[#a3a9b8] hover:text-[#eef0f5] hover:border-[#eef0f5]/[0.16] transition-colors duration-150 inline-flex items-center gap-1.5 cursor-pointer"
                                 >
-                                    Share Link
+                                    <Share2 size={14} strokeWidth={1.5} />
+                                    <span>Share link</span>
                                 </button>
+
                                 <button
                                     type="button"
                                     onClick={handleDownloadPng}
                                     disabled={downloading}
-                                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-sm font-semibold text-white transition-all cursor-pointer"
+                                    className="h-9 px-4 rounded-lg bg-[#eef0f5] hover:bg-white disabled:opacity-50 text-sm font-medium text-[#0b0d14] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-colors duration-150 inline-flex items-center gap-1.5 cursor-pointer"
                                 >
-                                    {downloading ? 'Exporting...' : 'Download PNG'}
+                                    <Download size={14} strokeWidth={1.5} />
+                                    <span>{downloading ? 'Exporting' : 'Download PNG'}</span>
                                 </button>
                             </div>
                         </div>
 
                         {/* HERO LAYOUT: 2-Column (captured for PNG export) */}
                         <div ref={dashboardRef} className="flex flex-col lg:flex-row gap-4 w-full">
-
-                            {/* LEFT COLUMN — Profile Card, full height */}
+                            {/* LEFT COLUMN — Profile Card */}
                             <div className="lg:w-[40%]">
-                                <SpotlightCard glowColor="blue" className="p-6 h-full print-card">
+                                <SpotlightCard className="p-6 h-full print-card">
                                     <ProfileCard
                                         data={data}
                                         username={username}
@@ -312,58 +337,40 @@ function Results() {
                                 </SpotlightCard>
                             </div>
 
-                            {/* RIGHT COLUMN — split into 2 rows */}
+                            {/* RIGHT COLUMN — Score + Summary & Orbiting Skills */}
                             <div className="lg:w-[60%] flex flex-col gap-4">
-
-                                {/* TOP ROW — Score Ring + Bio Summary side by side */}
-                                <SpotlightCard glowColor="purple" className="p-6 bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 rounded-[2.5rem] shadow-2xl print-card">
+                                <SpotlightCard className="p-6 print-card">
                                     <div className="flex flex-col sm:flex-row items-center gap-6 h-full">
-
-                                        {/* Score Ring - left side */}
-                                        <div className="flex flex-col items-center gap-2 shrink-0" style={{ minWidth: '180px' }}>
-                                            <p className="text-xs tracking-widest text-white/40 uppercase mb-1">Profile Score</p>
+                                        <div className="flex flex-col items-center gap-2 shrink-0" style={{ minWidth: '176px' }}>
+                                            <p className="text-xs font-medium text-[#7a8296]">Profile score</p>
                                             <ScoreRing score={data.overall_score} />
                                         </div>
 
-                                        {/* Bio Summary - fills the empty right space */}
-                                        <div className="flex-1 flex flex-col justify-center gap-3">
-                                            <p className="text-xs tracking-widest text-white/40 uppercase">Summary</p>
-                                            {(() => {
-                                                const summaryText = data?.summary
-                                                    || data?.stack?.profile_summary
-                                                    || data?.ai_summary
-                                                    || data?.stack?.summary
-                                                    || data?.analysis?.summary
-                                                    || '';
-
-                                                return summaryText ? (
-                                                    <p className="text-sm text-white/65 italic leading-relaxed text-center sm:text-left">
-                                                        {summaryText}
-                                                    </p>
-                                                ) : (
-                                                    <p className="text-sm text-white/25 italic">No summary available.</p>
-                                                );
-                                            })()}
+                                        <div className="flex-1 flex flex-col justify-center gap-2">
+                                            <p className="text-xs font-medium text-[#7a8296]">Summary</p>
+                                            {summaryText ? (
+                                                <p className="text-sm text-[#a3a9b8] leading-relaxed text-center sm:text-left">
+                                                    {summaryText}
+                                                </p>
+                                            ) : (
+                                                <p className="text-sm text-[#7a8296]">No summary available.</p>
+                                            )}
                                         </div>
-
                                     </div>
                                 </SpotlightCard>
 
-                                {/* BOTTOM ROW — Orbiting Skills / Tech Stack */}
                                 <SpotlightCard
-                                    glowColor="cyan"
-                                    className="p-2 flex items-center justify-center w-full flex-1 overflow-hidden bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 rounded-[2.5rem] shadow-2xl print-card"
-                                    style={{ minHeight: '500px', height: '500px' }}
+                                    className="p-2 flex items-center justify-center w-full flex-1 overflow-hidden print-card"
+                                    style={{ minHeight: '480px', height: '480px' }}
                                 >
                                     <OrbitingSkills skills={techStack} />
                                 </SpotlightCard>
-
                             </div>
                         </div>
 
-                        {/* Career Role Fit — full width */}
+                        {/* Career Role Fit */}
                         {hasRoleScores && (
-                            <div className="rounded-[2.5rem] bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 w-full p-10 print-card hover:border-white/10 transition-all duration-500 shadow-2xl">
+                            <div className="rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.08] w-full p-6 sm:p-8 print-card">
                                 <RoleScoreCard
                                     scores={roleScores}
                                     reasoning={data?.role_fit?.reasoning || ''}
@@ -371,55 +378,58 @@ function Results() {
                             </div>
                         )}
 
-                        {/* GitHub Statistics — full width */}
-                        <div className="rounded-[2.5rem] bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 w-full p-10 overflow-hidden print-card hover:border-white/10 transition-all duration-500 shadow-2xl">
+                        {/* GitHub Statistics */}
+                        <div className="rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.08] w-full p-6 sm:p-8 overflow-hidden print-card">
                             <GitHubStats username={username} userId={data?.github_user_id ?? data?.user_id ?? ''} />
                         </div>
 
-                        {/* Top Repositories — full width below */}
-                        <div className="rounded-[2.5rem] bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 w-full p-10 print-card hover:border-white/10 transition-all duration-500 shadow-2xl">
+                        {/* Top Repositories */}
+                        <div className="rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.08] w-full p-6 sm:p-8 print-card">
                             <RepoShowcase repos={data.top_repos} />
                         </div>
 
-                        {/* Resume bullets section */}
+                        {/* Resume bullets */}
                         {data?.resume_bullets?.length > 0 && (
-                            <div className="rounded-[2.5rem] bg-[#0f0f15]/80 backdrop-blur-xl border border-white/5 h-full p-10 print-card hover:border-white/10 transition-all duration-500 shadow-2xl">
+                            <div className="rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.08] w-full p-6 sm:p-8 print-card">
                                 <ResumeBullets
                                     resume_bullets={data.resume_bullets}
-                                    onCopy={() => showToast('Copied to clipboard!')}
+                                    onCopy={() => showToast('Copied to clipboard')}
                                 />
                             </div>
                         )}
-
                     </div>
                 )}
             </main>
 
             {/* STAR GATE OVERLAY */}
             {starRequired && (
-                <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex items-center justify-center p-6">
-                    <div className="max-w-md w-full text-center p-12 rounded-[3rem] bg-[#0d0d12] border border-white/10 shadow-[0_0_50px_rgba(0,0,0,1)] relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-b from-yellow-500/5 to-transparent pointer-events-none" />
-                        <div className="relative z-10">
-                            <div className="text-6xl mb-8 animate-bounce text-yellow-500 bg-yellow-500/10 w-24 h-24 rounded-full flex items-center justify-center mx-auto border border-yellow-500/20">⭐</div>
-                            <h2 className="text-4xl font-black text-white mb-4 tracking-tighter">One small step...</h2>
-                            <p className="text-white/50 mb-10 text-lg leading-relaxed font-medium">
-                                Star our repo to unlock this free premium analysis. It helps us keep the project alive!
-                            </p>
-                            <div className="space-y-4">
-                                <button
-                                    onClick={handleStarRepo}
-                                    className="w-full py-5 rounded-2xl bg-yellow-500 hover:bg-yellow-400 text-black font-black text-lg transition-all transform hover:scale-[1.02] active:scale-95 shadow-[0_0_30px_rgba(234,179,8,0.2)] cursor-pointer"
-                                >
-                                    ⭐ Star on GitHub
-                                </button>
-                                <button
-                                    onClick={handleAlreadyStarred}
-                                    className="w-full py-3 rounded-xl bg-white/5 border border-white/5 text-white/40 font-bold hover:text-white/60 transition-all text-xs uppercase tracking-[0.2em] cursor-pointer"
-                                >
-                                    I already starred it
-                                </button>
-                            </div>
+                <div className="fixed inset-0 z-[100] bg-[#07080d]/90 flex items-center justify-center p-6">
+                    <div className="max-w-md w-full text-center p-8 rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.1] relative">
+                        <div className="w-12 h-12 rounded-xl bg-[#1a1e28] border border-[#eef0f5]/[0.08] text-[#eef0f5] flex items-center justify-center mx-auto mb-5">
+                            <Star size={20} strokeWidth={1.5} />
+                        </div>
+                        <h2 className="text-2xl font-medium tracking-[-0.02em] text-[#eef0f5] mb-2">
+                            Star the repository
+                        </h2>
+                        <p className="text-sm text-[#a3a9b8] mb-8 leading-relaxed">
+                            Star the project on GitHub to unlock the full profile analysis.
+                        </p>
+                        <div className="space-y-2.5">
+                            <button
+                                type="button"
+                                onClick={handleStarRepo}
+                                className="w-full h-11 rounded-lg bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium text-sm transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <Star size={15} strokeWidth={1.5} />
+                                <span>Star on GitHub</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleAlreadyStarred}
+                                className="w-full h-10 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.08] text-[#a3a9b8] hover:text-[#eef0f5] font-medium text-xs transition-colors duration-150 cursor-pointer"
+                            >
+                                I already starred it
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -427,8 +437,9 @@ function Results() {
 
             {/* TOAST */}
             {toast && (
-                <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[60] px-8 py-4 rounded-2xl bg-indigo-600 text-white font-bold text-sm shadow-2xl animate-in slide-in-from-bottom-4 duration-300">
-                    ✅ {toast}
+                <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.14] text-[#eef0f5] font-mono text-xs inline-flex items-center gap-2 animate-in slide-in-from-bottom-4">
+                    <Check size={14} strokeWidth={1.75} className="text-[#4cc38a]" />
+                    <span>{toast}</span>
                 </div>
             )}
         </div>
