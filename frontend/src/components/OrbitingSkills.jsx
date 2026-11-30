@@ -538,61 +538,28 @@ function OrbitingSkills({ skills }) {
             >
                 <div className="absolute inset-0 pointer-events-none">
                     <div
-                        className="absolute rounded-full"
+                        className="absolute rounded-full border border-[#eef0f5]/[0.1]"
                         style={{
                             width: INNER_R * 2,
                             height: INNER_R * 2,
                             top: CENTER_Y - INNER_R,
                             left: CENTER_X - INNER_R,
                         }}
-                    >
-                        <div
-                            className="absolute inset-0 rounded-full"
-                            style={{
-                                background: 'radial-gradient(circle, transparent 30%, rgba(6,182,212,0.15) 70%, rgba(6,182,212,0.3) 100%)',
-                                boxShadow: '0 0 60px rgba(6,182,212,0.3), inset 0 0 60px rgba(6,182,212,0.15)',
-                                animation: 'pulse 4s ease-in-out infinite',
-                            }}
-                        />
-                        <div
-                            className="absolute inset-0 rounded-full"
-                            style={{
-                                border: '1px solid rgba(6,182,212,0.3)',
-                                boxShadow: 'inset 0 0 20px rgba(6,182,212,0.15)',
-                            }}
-                        />
-                    </div>
+                    />
                     <div
-                        className="absolute rounded-full"
+                        className="absolute rounded-full border border-[#eef0f5]/[0.07]"
                         style={{
                             width: OUTER_R * 2,
                             height: OUTER_R * 2,
                             top: CENTER_Y - OUTER_R,
                             left: CENTER_X - OUTER_R,
                         }}
-                    >
-                        <div
-                            className="absolute inset-0 rounded-full"
-                            style={{
-                                background: 'radial-gradient(circle, transparent 30%, rgba(147,51,234,0.15) 70%, rgba(147,51,234,0.3) 100%)',
-                                boxShadow: '0 0 60px rgba(147,51,234,0.3), inset 0 0 60px rgba(147,51,234,0.15)',
-                                animation: 'pulse 4s ease-in-out infinite',
-                                animationDelay: '1.5s',
-                            }}
-                        />
-                        <div
-                            className="absolute inset-0 rounded-full"
-                            style={{
-                                border: '1px solid rgba(147,51,234,0.3)',
-                                boxShadow: 'inset 0 0 20px rgba(147,51,234,0.15)',
-                            }}
-                        />
-                    </div>
+                    />
                 </div>
 
                 <div
                     onClick={() => setShowPanel(true)}
-                    className="rounded-full bg-gradient-to-br from-gray-700 to-gray-900 flex items-center justify-center relative shadow-2xl z-20 cursor-pointer hover:scale-110 transition-transform duration-300 group"
+                    className="rounded-full bg-[#1a1e28] border border-[#eef0f5]/[0.14] hover:border-[#3b82f6]/60 flex items-center justify-center relative z-20 cursor-pointer transition-colors duration-150 group"
                     style={{
                         top: CENTER_Y - 32,
                         left: CENTER_X - 32,
@@ -602,19 +569,10 @@ function OrbitingSkills({ skills }) {
                     }}
                     title="View full tech stack"
                 >
-                    <div className="absolute inset-0 rounded-full bg-cyan-500/30 blur-xl animate-pulse" />
-                    <div className="absolute inset-0 rounded-full bg-purple-500/20 blur-2xl animate-pulse" style={{ animationDelay: '1s' }} />
-                    <div className="absolute inset-0 rounded-full border-2 border-cyan-400/0 group-hover:border-cyan-400/50 transition-all duration-300" />
-                    <svg width="24" height="24" viewBox="0 0 36 36" className="relative z-10 transition-transform duration-500">
-                        <defs>
-                            <linearGradient id="orbiting-skills-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stopColor="#22d3ee" />
-                                <stop offset="100%" stopColor="#a855f7" />
-                            </linearGradient>
-                        </defs>
-                        <polyline points="10,11 6,18 10,25" fill="none" stroke="url(#orbiting-skills-gradient)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                        <line x1="15" y1="11" x2="21" y2="25" stroke="url(#orbiting-skills-gradient)" strokeWidth="2.5" strokeLinecap="round" />
-                        <polyline points="26,11 30,18 26,25" fill="none" stroke="url(#orbiting-skills-gradient)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                    <svg width="24" height="24" viewBox="0 0 36 36" className="relative z-10 text-[#eef0f5] group-hover:text-[#60a5fa] transition-colors duration-150">
+                        <polyline points="10,11 6,18 10,25" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        <line x1="15" y1="11" x2="21" y2="25" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                        <polyline points="26,11 30,18 26,25" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                 </div>
 
