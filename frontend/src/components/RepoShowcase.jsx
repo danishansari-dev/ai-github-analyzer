@@ -1,12 +1,6 @@
-/**
- * RepoShowcase — Displays the developer's top repositories by stars.
- * Gives visitors a quick glance at the user's most popular open-source work
- * before diving deeper into stats or role analysis.
- *
- * @param {Array} repos - Array of top repo objects from the API
- */
+import { Star, GitCommitHorizontal, ArrowUpRight } from 'lucide-react';
 
-// GitHub-style language colors for badge display (with brand-aligned accents)
+// GitHub-style language colors for the small dot indicator
 const LANG_COLORS = {
     Python: '#3776AB',
     JavaScript: '#F7DF1E',
@@ -30,76 +24,88 @@ const LANG_COLORS = {
     Lua: '#000080',
     Docker: '#384d54',
     Bash: '#4EAA25',
-    Make: '#ce692b'
+    Make: '#ce692b',
 };
 
 const langMap = {
-    "Jupyter Notebook": "Python",
-    "Dockerfile": "Docker",
-    "Shell": "Bash",
-    "Makefile": "Make"
+    'Jupyter Notebook': 'Python',
+    Dockerfile: 'Docker',
+    Shell: 'Bash',
+    Makefile: 'Make',
 };
 
+/**
+ * RepoShowcase — Displays the developer's top repositories by stars and commits.
+ * @param {{ repos: Array }} props - Component props
+ * @returns {JSX.Element|null}
+ */
 function RepoShowcase({ repos }) {
     if (!repos || repos.length === 0) return null;
 
     return (
         <div className="flex flex-col w-full">
-            <div className="mb-6">
-                <h3 className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em]">
-                    🗂️ Top Repositories
-                </h3>
-                <p className="text-[10px] text-gray-600 mt-1 uppercase tracking-wider">
-                    sorted by stars & commits
-                </p>
+            <div className="flex items-baseline justify-between mb-6">
+                <div>
+                    <h3 className="text-lg font-medium text-[#eef0f5]">
+                        Top repositories
+                    </h3>
+                    <p className="text-xs text-[#7a8296] mt-1">
+                        Sorted by stars and commits
+                    </p>
+                </div>
+                <span className="font-mono text-xs text-[#7a8296] tabular-nums">
+                    {Math.min(repos.length, 5)} shown
+                </span>
             </div>
 
             <div className="grid grid-cols-1 gap-3">
-                {repos.slice(0, 5).map((repo) => (
-                    <a
-                        key={repo.name}
-                        href={repo.html_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group flex flex-col p-4 rounded-xl bg-[#111111] border border-[#1f1f1f] 
-                                   hover:border-[#2f2f2f] hover:bg-white/5 transition-all duration-200"
-                    >
-                        <div className="flex items-center justify-between mb-2">
-                            <span className="text-sm font-bold text-white group-hover:text-indigo-400 transition-colors truncate pr-4">
-                                {repo.name}
-                            </span>
-                            <div className="flex items-center gap-2 shrink-0">
-                                <span className="text-[10px] font-bold text-yellow-500/90 bg-white/5 rounded px-1.5 py-0.5">
-                                    ★ {repo.stars}
+                {repos.slice(0, 5).map((repo) => {
+                    const displayLang = repo.language ? (langMap[repo.language] || repo.language) : null;
+                    return (
+                        <a
+                            key={repo.name}
+                            href={repo.html_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group flex flex-col p-4 rounded-xl bg-[#0b0d14] border border-[#eef0f5]/[0.08] hover:border-[#eef0f5]/[0.16] hover:bg-[#1a1e28]/60 transition-colors duration-150"
+                        >
+                            <div className="flex items-center justify-between gap-4 mb-1.5">
+                                <span className="font-mono text-sm font-medium text-[#eef0f5] group-hover:text-[#60a5fa] transition-colors duration-150 truncate inline-flex items-center gap-1.5">
+                                    {repo.name}
+                                    <ArrowUpRight size={13} strokeWidth={1.5} className="text-[#7a8296] opacity-0 group-hover:opacity-100 transition-opacity duration-150 shrink-0" />
                                 </span>
-                                <span className="text-[10px] font-bold text-gray-400 bg-white/5 rounded px-1.5 py-0.5">
-                                    🔀 {repo.total_commits || 0}
-                                </span>
+                                <div className="flex items-center gap-3 shrink-0 font-mono text-xs text-[#a3a9b8] tabular-nums">
+                                    <span className="inline-flex items-center gap-1">
+                                        <Star size={13} strokeWidth={1.5} className="text-[#7a8296]" />
+                                        {repo.stars}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1">
+                                        <GitCommitHorizontal size={13} strokeWidth={1.5} className="text-[#7a8296]" />
+                                        {repo.total_commits || 0}
+                                    </span>
+                                </div>
                             </div>
-                        </div>
 
-                        {repo.description && (
-                            <p className="text-xs text-gray-500 leading-relaxed truncate mb-3">
-                                {repo.description}
-                            </p>
-                        )}
+                            {repo.description && (
+                                <p className="text-xs text-[#a3a9b8] leading-relaxed truncate mb-3">
+                                    {repo.description}
+                                </p>
+                            )}
 
-                        {repo.language && (() => {
-                            const displayLang = langMap[repo.language] || repo.language;
-                            return (
+                            {displayLang && (
                                 <div className="flex items-center gap-2 mt-auto">
                                     <span
-                                        className="w-2 h-2 rounded-full"
-                                        style={{ backgroundColor: LANG_COLORS[displayLang] || '#8b949e' }}
+                                        className="w-2 h-2 rounded-full shrink-0"
+                                        style={{ backgroundColor: LANG_COLORS[displayLang] || '#7a8296' }}
                                     />
-                                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+                                    <span className="font-mono text-[11px] text-[#7a8296]">
                                         {displayLang}
                                     </span>
                                 </div>
-                            );
-                        })()}
-                    </a>
-                ))}
+                            )}
+                        </a>
+                    );
+                })}
             </div>
         </div>
     );
