@@ -36,16 +36,27 @@ describe('Home & Routing', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/results/octocat');
   });
 
-  it('renders visible background styling on Role Fit preview bars', () => {
-    const { container } = render(
+  it('navigates directly when clicking a quick-try sample username chip', () => {
+    render(
       <MemoryRouter>
         <Home />
       </MemoryRouter>
     );
 
-    const mlBar = container.querySelector('[data-role="ML Engineer"]');
-    expect(mlBar).toBeTruthy();
-    expect(mlBar.style.backgroundImage || mlBar.className).toMatch(/linear-gradient|bg-/);
+    fireEvent.click(screen.getByRole('button', { name: /torvalds/i }));
+    expect(mockNavigate).toHaveBeenCalledWith('/results/torvalds');
+  });
+
+  it('renders the 3-column dossier preview (Verdict, Tech Stack, ATS Bullets)', () => {
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText(/Hiring Verdict/i)).toBeInTheDocument();
+    expect(screen.getByText(/Detected Stack/i)).toBeInTheDocument();
+    expect(screen.getByText(/ATS Resume Bullets/i)).toBeInTheDocument();
   });
 
   it('renders a fallback 404 page for unknown routes instead of a blank screen', () => {

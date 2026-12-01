@@ -21,14 +21,18 @@ const mockPayload = {
     strengths: ['Built demo with Python'],
   },
   role_fit: {
-    scores: { full_stack_developer: 88, ml_engineer: 45 },
+    scores: { full_stack_developer: 88, ml_engineer: 45, backend_developer: 76 },
     top_role: 'full_stack_developer',
     top_role_label: 'Full Stack Developer',
-    top_3_roles: [],
+    top_3_roles: [
+      { role: 'full_stack_developer', label: 'Full Stack Developer', score: 88 },
+      { role: 'backend_developer', label: 'Backend Developer', score: 76 },
+      { role: 'ml_engineer', label: 'ML Engineer', score: 45 },
+    ],
     reasoning: 'Strong full stack work. Built demo.',
   },
   resume_bullets: [
-    { project_name: 'demo', repo_url: 'https://github.com/octocat/demo', bullets: ['Built demo'] },
+    { project_name: 'demo', repo_url: 'https://github.com/octocat/demo', bullets: ['Built demo with Python and React'] },
   ],
   top_repos: [
     { name: 'demo', description: 'Demo repo', language: 'Python', stars: 5, total_commits: 10, html_url: 'https://github.com/octocat/demo' },
@@ -38,13 +42,13 @@ const mockPayload = {
   github_user_id: 583231,
 };
 
-describe('Results page', () => {
+describe('Results Dossier page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    localStorage.setItem('has_starred', 'true');
+    localStorage.clear();
   });
 
-  it('renders RoleScoreCard, top navigation controls, and handles non-string stack items', async () => {
+  it('loads results immediately without a blocking Star Gate and shows Top 3 roles + tabs', async () => {
     globalThis.fetch = vi.fn(() =>
       Promise.resolve({ ok: true, json: () => Promise.resolve(mockPayload) })
     );
@@ -58,12 +62,26 @@ describe('Results page', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/TOP CAREER MATCHES/i)).toBeInTheDocument();
+      expect(screen.getByText('The Octocat')).toBeInTheDocument();
     });
 
-    expect(screen.getByRole('button', { name: /analyze another|back/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /download/i })).toBeInTheDocument();
+    // No blocking Star Gate
+    expect(screen.queryByText(/One small step/i)).toBeNull();
+
+    // Above-the-fold Top 3 Role Matches
+    expect(screen.getByText(/Full Stack Developer/i)).toBeInTheDocument();
+    expect(screen.getByText('88%')).toBeInTheDocument();
+
+    // Action bar controls
+    expect(screen.getByRole('button', { name: /download png/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /share/i })).toBeInTheDocument();
+
+    // Tab switching
+    fireEvent.click(screen.getByRole('tab', { name: /Career Fit/i }));
+    expect(screen.getByRole('heading', { name: /TOP CAREER MATCHES/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Resume Kit/i }));
+    expect(screen.getByText(/Built demo with Python and React/i)).toBeInTheDocument();
   });
 
   it('aborts in-flight fetch on unmount', async () => {
@@ -87,7 +105,7 @@ describe('Results page', () => {
     expect(capturedSignal.aborted).toBe(true);
   });
 
-  it('does not render duplicate copy toasts when Copy All is clicked', async () => {
+  it('does not render duplicate copy toasts when Copy All is clicked in Resume Kit tab', async () => {
     Object.assign(navigator, {
       clipboard: { writeText: vi.fn(() => Promise.resolve()) },
     });
@@ -104,13 +122,16 @@ describe('Results page', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Copy All Bullets/i)).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Resume Kit/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText(/Copy All Bullets/i));
+    fireEvent.click(screen.getByRole('tab', { name: /Resume Kit/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Copy Plain Text/i }));
+
     await waitFor(() => {
-      const toasts = screen.getAllByText(/Copied to clipboard/i);
-      expect(toasts).toHaveLength(1);
+      const toasts = screen.getAllByText(/Copied/i);
+      expect(toasts.length).toBeGreaterThanOrEqual(1);
     });
+    expect(screen.queryAllByText(/Copied to clipboard/i)).toHaveLength(1);
   });
 });
