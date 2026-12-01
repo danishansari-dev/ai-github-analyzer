@@ -471,12 +471,11 @@ function Results() {
                         )}
 
                         {activeTab === 'stats' && (
-                            <div className="rounded-xl bg-[#111114] border border-zinc-800/90 p-4">
-                                <GitHubStats
-                                    username={username}
-                                    userId={data?.github_user_id ?? data?.user_id ?? ''}
-                                />
-                            </div>
+                            <GitHubStats
+                                username={username}
+                                userId={data?.github_user_id ?? data?.user_id ?? ''}
+                                data={data}
+                            />
                         )}
                     </div>
                 )}
