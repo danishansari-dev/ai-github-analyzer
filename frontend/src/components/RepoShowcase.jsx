@@ -1,6 +1,5 @@
-import { Star, GitCommitHorizontal, ArrowUpRight } from 'lucide-react';
+import { GitCommit, Star, ExternalLink } from 'lucide-react';
 
-// GitHub-style language colors for the small dot indicator
 const LANG_COLORS = {
     Python: '#3776AB',
     JavaScript: '#F7DF1E',
@@ -29,36 +28,31 @@ const LANG_COLORS = {
 
 const langMap = {
     'Jupyter Notebook': 'Python',
-    Dockerfile: 'Docker',
-    Shell: 'Bash',
-    Makefile: 'Make',
+    'Dockerfile': 'Docker',
+    'Shell': 'Bash',
+    'Makefile': 'Make',
 };
 
 /**
- * RepoShowcase — Displays the developer's top repositories by stars and commits.
+ * RepoShowcase — Displays top repositories ranked by stars and commits.
  * @param {{ repos: Array }} props - Component props
- * @returns {JSX.Element|null}
+ * @returns {JSX.Element|null} Repository list
  */
 function RepoShowcase({ repos }) {
     if (!repos || repos.length === 0) return null;
 
     return (
-        <div className="flex flex-col w-full">
-            <div className="flex items-baseline justify-between mb-6">
-                <div>
-                    <h3 className="text-lg font-medium text-[#eef0f5]">
-                        Top repositories
-                    </h3>
-                    <p className="text-xs text-[#7a8296] mt-1">
-                        Sorted by stars and commits
-                    </p>
-                </div>
-                <span className="font-mono text-xs text-[#7a8296] tabular-nums">
-                    {Math.min(repos.length, 5)} shown
+        <div className="p-6 rounded-xl bg-[#111114] border border-zinc-800/90 space-y-4">
+            <div className="flex items-center justify-between">
+                <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-400">
+                    Top Repositories
+                </h3>
+                <span className="text-[11px] font-mono text-zinc-500">
+                    Ranked by stars &amp; commits
                 </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3">
+            <div className="divide-y divide-zinc-800/80 border border-zinc-800/80 rounded-lg overflow-hidden">
                 {repos.slice(0, 5).map((repo) => {
                     const displayLang = repo.language ? (langMap[repo.language] || repo.language) : null;
                     return (
@@ -67,42 +61,41 @@ function RepoShowcase({ repos }) {
                             href={repo.html_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group flex flex-col p-4 rounded-xl bg-[#0b0d14] border border-[#eef0f5]/[0.08] hover:border-[#eef0f5]/[0.16] hover:bg-[#1a1e28]/60 transition-colors duration-150"
+                            className="group flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 bg-zinc-950/40 hover:bg-zinc-900/70 transition-colors"
                         >
-                            <div className="flex items-center justify-between gap-4 mb-1.5">
-                                <span className="font-mono text-sm font-medium text-[#eef0f5] group-hover:text-[#60a5fa] transition-colors duration-150 truncate inline-flex items-center gap-1.5">
-                                    {repo.name}
-                                    <ArrowUpRight size={13} strokeWidth={1.5} className="text-[#7a8296] opacity-0 group-hover:opacity-100 transition-opacity duration-150 shrink-0" />
-                                </span>
-                                <div className="flex items-center gap-3 shrink-0 font-mono text-xs text-[#a3a9b8] tabular-nums">
-                                    <span className="inline-flex items-center gap-1">
-                                        <Star size={13} strokeWidth={1.5} className="text-[#7a8296]" />
-                                        {repo.stars}
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm font-semibold text-zinc-100 group-hover:text-indigo-400 transition-colors truncate">
+                                        {repo.name}
                                     </span>
-                                    <span className="inline-flex items-center gap-1">
-                                        <GitCommitHorizontal size={13} strokeWidth={1.5} className="text-[#7a8296]" />
-                                        {repo.total_commits || 0}
-                                    </span>
+                                    <ExternalLink className="w-3 h-3 text-zinc-600 group-hover:text-indigo-400 shrink-0" />
                                 </div>
+                                {repo.description && (
+                                    <p className="text-xs text-zinc-400 mt-1 line-clamp-1">
+                                        {repo.description}
+                                    </p>
+                                )}
                             </div>
 
-                            {repo.description && (
-                                <p className="text-xs text-[#a3a9b8] leading-relaxed truncate mb-3">
-                                    {repo.description}
-                                </p>
-                            )}
-
-                            {displayLang && (
-                                <div className="flex items-center gap-2 mt-auto">
-                                    <span
-                                        className="w-2 h-2 rounded-full shrink-0"
-                                        style={{ backgroundColor: LANG_COLORS[displayLang] || '#7a8296' }}
-                                    />
-                                    <span className="font-mono text-[11px] text-[#7a8296]">
-                                        {displayLang}
+                            <div className="flex items-center gap-3 shrink-0 text-xs font-mono text-zinc-400">
+                                {displayLang && (
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <span
+                                            className="w-2 h-2 rounded-full"
+                                            style={{ backgroundColor: LANG_COLORS[displayLang] || '#71717a' }}
+                                        />
+                                        <span>{displayLang}</span>
                                     </span>
-                                </div>
-                            )}
+                                )}
+                                <span className="inline-flex items-center gap-1 text-amber-400">
+                                    <Star className="w-3.5 h-3.5" />
+                                    {repo.stars || 0}
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                    <GitCommit className="w-3.5 h-3.5" />
+                                    {repo.total_commits || 0}
+                                </span>
+                            </div>
                         </a>
                     );
                 })}
