@@ -1,15 +1,15 @@
 import { useState, useRef, useEffect } from 'react';
-import { Copy, Check, ArrowUpRight } from 'lucide-react';
+import { Check, Copy, ExternalLink, FileCode2, FileText } from 'lucide-react';
 
 /**
- * ResumeBullets — Renders generated resume bullet points grouped by project,
- * each with individual copy buttons and a global "Copy all" action.
- * @param {{ resume_bullets: Array, onCopy?: () => void }} props - Component props
- * @returns {JSX.Element} Resume bullets section
+ * ResumeBullets — ATS-ready resume bullet points grouped by project,
+ * with per-bullet copy, Plain Text export, and Markdown export.
+ * @param {{ resume_bullets: Array, onCopy?: (msg?: string) => void }} props - Component props
+ * @returns {JSX.Element} Resume kit panel
  */
 function ResumeBullets({ resume_bullets, onCopy }) {
     const [copiedIndex, setCopiedIndex] = useState(null);
-    const [copiedAll, setCopiedAll] = useState(false);
+    const [copiedFormat, setCopiedFormat] = useState(null);
     const timerRef = useRef(null);
 
     useEffect(() => {
@@ -18,109 +18,120 @@ function ResumeBullets({ resume_bullets, onCopy }) {
         };
     }, []);
 
-    /**
-     * Copies a single bullet to the clipboard and shows a checkmark for 2 seconds.
-     * @param {string} text - The bullet text to copy
-     * @param {string} index - Compound index like "0-1"
-     */
     const copyBullet = async (text, index) => {
         try {
             await navigator.clipboard.writeText(text);
             setCopiedIndex(index);
             if (timerRef.current) clearTimeout(timerRef.current);
             timerRef.current = setTimeout(() => setCopiedIndex(null), 2000);
-            onCopy?.();
+            onCopy?.('Copied to clipboard');
         } catch {
             // Clipboard API may fail in insecure contexts or denied permissions
         }
     };
 
-    /**
-     * Copies every bullet across all projects as a single plain-text block.
-     */
-    const copyAll = async () => {
-        const allText = (resume_bullets || [])
-            .map((project) => {
-                const header = `${project.project_name}`;
-                const bullets = (project.bullets || []).map((b) => `• ${b}`).join('\n');
-                return `${header}\n${bullets}`;
-            })
-            .join('\n\n');
+    const copyAllAs = async (format) => {
+        const projects = resume_bullets || [];
+        const text = format === 'markdown'
+            ? projects
+                .map((p) => `### [${p.project_name}](${p.repo_url})\n${(p.bullets || []).map((b) => `- ${b}`).join('\n')}`)
+                .join('\n\n')
+            : projects
+                .map((p) => `${p.project_name}\n${(p.bullets || []).map((b) => `• ${b}`).join('\n')}`)
+                .join('\n\n');
 
         try {
-            await navigator.clipboard.writeText(allText);
-            setCopiedAll(true);
+            await navigator.clipboard.writeText(text);
+            setCopiedFormat(format);
             if (timerRef.current) clearTimeout(timerRef.current);
-            timerRef.current = setTimeout(() => setCopiedAll(false), 2000);
-            onCopy?.();
+            timerRef.current = setTimeout(() => setCopiedFormat(null), 2000);
+            onCopy?.('Copied to clipboard');
         } catch {
             // Clipboard API may fail in insecure contexts or denied permissions
         }
     };
 
     return (
-        <div>
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div className="p-6 rounded-xl bg-[#111114] border border-zinc-800/90 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800/80">
                 <div>
-                    <h2 className="text-lg font-medium text-[#eef0f5]">Resume bullets</h2>
-                    <p className="text-xs text-[#7a8296] mt-1">
-                        Ready to paste into a CV or project summary
+                    <h2 className="text-sm font-semibold text-zinc-100">
+                        ATS-Ready Resume Bullets
+                    </h2>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                        Action-oriented bullets derived from your top repositories and READMEs.
                     </p>
                 </div>
-                <button
-                    type="button"
-                    onClick={copyAll}
-                    className="h-9 px-3.5 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.08] text-xs font-medium text-[#eef0f5] hover:border-[#eef0f5]/[0.16] transition-colors duration-150 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                    {copiedAll ? (
-                        <>
-                            <Check size={14} strokeWidth={1.5} className="text-[#4cc38a]" />
-                            <span>Copied</span>
-                        </>
-                    ) : (
-                        <>
-                            <Copy size={14} strokeWidth={1.5} className="text-[#7a8296]" />
-                            <span>Copy all bullets</span>
-                        </>
-                    )}
-                </button>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => copyAllAs('plain')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                    >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>{copiedFormat === 'plain' ? 'Copied!' : 'Copy Plain Text'}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => copyAllAs('markdown')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-xs font-semibold text-zinc-950 transition-colors cursor-pointer"
+                    >
+                        <FileCode2 className="w-3.5 h-3.5" />
+                        <span>{copiedFormat === 'markdown' ? 'Copied!' : 'Copy Markdown'}</span>
+                    </button>
+                </div>
             </div>
 
-            <div className="space-y-8">
+            <div className="space-y-6">
                 {(resume_bullets || []).map((project, projectIndex) => (
-                    <div key={projectIndex}>
-                        <h3 className="font-mono text-sm font-medium text-[#eef0f5] mb-3">
+                    <div key={projectIndex} className="space-y-3">
+                        <div className="flex items-center gap-2">
                             <a
                                 href={project.repo_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 hover:text-[#60a5fa] transition-colors duration-150"
+                                className="text-sm font-semibold text-zinc-100 hover:text-indigo-400 inline-flex items-center gap-1.5 transition-colors"
                             >
                                 <span>{project.project_name}</span>
-                                <ArrowUpRight size={13} strokeWidth={1.5} className="text-[#7a8296]" />
+                                <ExternalLink className="w-3 h-3 text-zinc-500" />
                             </a>
-                        </h3>
+                        </div>
 
-                        <ul className="space-y-3">
+                        <ul className="space-y-2">
                             {(project.bullets || []).map((bullet, bulletIndex) => {
                                 const uniqueKey = `${projectIndex}-${bulletIndex}`;
                                 const isCopied = copiedIndex === uniqueKey;
+                                const charCount = bullet.length;
 
                                 return (
                                     <li
                                         key={bulletIndex}
-                                        className="group flex items-start gap-3 pl-3.5 border-l-2 border-[#eef0f5]/[0.1] hover:border-[#3b82f6] transition-colors duration-150"
+                                        className="group flex items-start justify-between gap-3 p-3 rounded-lg bg-zinc-950/60 border border-zinc-800/80 hover:border-zinc-700 transition-colors"
                                     >
-                                        <span className="flex-1 text-sm text-[#a3a9b8] leading-relaxed">
+                                        <span className="text-sm text-zinc-300 leading-relaxed">
                                             {bullet}
                                         </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => copyBullet(bullet, uniqueKey)}
-                                            className="shrink-0 mt-0.5 px-2 py-1 rounded-md text-xs font-mono text-[#7a8296] hover:text-[#eef0f5] hover:bg-[#1a1e28] opacity-0 group-hover:opacity-100 transition-opacity duration-150 cursor-pointer"
-                                        >
-                                            {isCopied ? 'Copied' : 'Copy'}
-                                        </button>
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <span
+                                                title="ATS bullet character length (target <= 160)"
+                                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                                                    charCount <= 160
+                                                        ? 'bg-emerald-500/10 text-emerald-400'
+                                                        : 'bg-amber-500/10 text-amber-400'
+                                                }`}
+                                            >
+                                                {charCount}c
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => copyBullet(bullet, uniqueKey)}
+                                                aria-label="Copy bullet"
+                                                className="p-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
+                                            >
+                                                {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                            </button>
+                                        </div>
                                     </li>
                                 );
                             })}
@@ -129,9 +140,9 @@ function ResumeBullets({ resume_bullets, onCopy }) {
                 ))}
             </div>
 
-            {copiedAll && !onCopy && (
-                <div className="fixed bottom-6 right-6 px-4 py-2 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.14] text-[#eef0f5] text-xs font-mono z-50">
-                    Copied to clipboard
+            {copiedFormat && !onCopy && (
+                <div className="fixed bottom-6 right-6 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-medium z-50">
+                    Copied to clipboard!
                 </div>
             )}
         </div>
