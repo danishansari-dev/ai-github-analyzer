@@ -6,8 +6,21 @@ import ProfileCard from '../ProfileCard';
 import TechStackGrid from '../TechStackGrid';
 
 describe('Approach A Component specs', () => {
-  it('GitHubStats removes failed widget wrapper instead of leaving img-placeholder', () => {
-    const { container } = render(<GitHubStats username="octocat" userId={123} />);
+  it('GitHubStats renders native repo metrics and removes failed external widgets cleanly', () => {
+    const mockData = {
+      followers: 42,
+      following: 12,
+      public_repos: 18,
+      top_repos: [
+        { name: 'alpha', language: 'Python', stars: 15, total_commits: 120 },
+        { name: 'beta', language: 'TypeScript', stars: 9, total_commits: 60 },
+      ],
+    };
+    const { container } = render(<GitHubStats username="octocat" userId={123} data={mockData} />);
+    expect(screen.getByText('Repository Impact')).toBeInTheDocument();
+    expect(screen.getByText('18')).toBeInTheDocument();
+    expect(screen.getByText('24')).toBeInTheDocument();
+
     const leetcodeImg = screen.getByAltText('LeetCode Stats');
     fireEvent.error(leetcodeImg);
     expect(screen.queryByAltText('LeetCode Stats')).toBeNull();
