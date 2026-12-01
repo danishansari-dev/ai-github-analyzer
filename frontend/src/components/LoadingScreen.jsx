@@ -1,98 +1,83 @@
 import { useState, useEffect } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 
-const steps = [
-    { label: 'Fetch profile', message: 'Reading GitHub profile' },
-    { label: 'Scan repos', message: 'Scanning repositories and READMEs' },
-    { label: 'Analyze stack', message: 'Mapping languages and project depth' },
-    { label: 'Build dossier', message: 'Compiling role-fit scores and bullets' },
+const STEPS = [
+    { label: 'Fetching GitHub profile & repositories' },
+    { label: 'Reading project READMEs & tech stack' },
+    { label: 'Scoring 60+ career roles with AI' },
+    { label: 'Generating ATS resume bullets' },
 ];
 
 /**
- * Full-screen loading state shown while the backend runs GitHub + LLM analysis.
- * @returns {JSX.Element}
+ * LoadingScreen — Minimalist step-progress indicator while backend analysis runs.
+ * @param {{ username?: string, isRoast?: boolean }} props - Component props
+ * @returns {JSX.Element} Loading view
  */
-function LoadingScreen() {
+function LoadingScreen({ username, isRoast = false }) {
     const [currentStep, setCurrentStep] = useState(0);
 
     useEffect(() => {
         const interval = setInterval(() => {
-            setCurrentStep((prev) => (prev < steps.length - 1 ? prev + 1 : prev));
-        }, 4000);
+            setCurrentStep((prev) => (prev < STEPS.length - 1 ? prev + 1 : prev));
+        }, 3000);
         return () => clearInterval(interval);
     }, []);
 
     return (
-        <div className="fixed inset-0 z-[100] bg-[#0b0d14] flex flex-col items-center justify-center gap-10 px-6">
-            {/* Single-accent spinner */}
-            <div className="relative w-12 h-12">
-                <div className="absolute inset-0 rounded-full border-2 border-[#eef0f5]/[0.08]" />
-                <div
-                    className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#3b82f6] animate-spin"
-                    style={{ animationDuration: '0.9s' }}
-                />
-            </div>
-
-            {/* Step timeline */}
-            <div className="flex items-start relative w-full max-w-xl px-4">
-                {steps.map((step, i) => (
-                    <div key={i} className="flex flex-col items-center relative flex-1 min-w-[72px]">
-                        {i < steps.length - 1 && (
-                            <div className="absolute top-[11px] left-[50%] w-full h-px z-0 bg-[#eef0f5]/[0.08]">
-                                <div
-                                    className="h-full bg-[#3b82f6] transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                                    style={{ width: currentStep > i ? '100%' : '0%' }}
-                                />
-                            </div>
-                        )}
-
-                        <div
-                            className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center border transition-colors duration-200 ${
-                                currentStep > i
-                                    ? 'bg-[#3b82f6] border-[#3b82f6] text-white'
-                                    : currentStep === i
-                                    ? 'bg-[#11141c] border-[#3b82f6]'
-                                    : 'bg-[#0b0d14] border-[#eef0f5]/[0.14]'
-                            }`}
-                        >
-                            {currentStep > i ? (
-                                <Check size={12} strokeWidth={2} />
-                            ) : (
-                                <span
-                                    className={`w-1.5 h-1.5 rounded-full ${
-                                        currentStep === i ? 'bg-[#3b82f6]' : 'bg-[#7a8296]/40'
-                                    }`}
-                                />
-                            )}
-                        </div>
-
-                        <p
-                            className={`mt-2.5 font-mono text-[11px] text-center px-1 transition-colors duration-200 ${
-                                currentStep >= i ? 'text-[#eef0f5]' : 'text-[#7a8296]'
-                            }`}
-                        >
-                            {step.label}
-                        </p>
+        <div className="min-h-[70vh] flex items-center justify-center px-4">
+            <div className="w-full max-w-md p-7 rounded-2xl bg-[#111114] border border-zinc-800">
+                <div className="flex items-center gap-3 mb-6">
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center border ${
+                        isRoast
+                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                            : 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400'
+                    }`}>
+                        <Loader2 className="w-4 h-4 animate-spin" />
                     </div>
-                ))}
-            </div>
+                    <div>
+                        <h2 className="text-base font-semibold text-zinc-100">
+                            {isRoast ? 'Preparing Roast Dossier' : 'Analyzing Developer Profile'}
+                        </h2>
+                        {username && (
+                            <p className="text-xs font-mono text-zinc-400">@{username}</p>
+                        )}
+                    </div>
+                </div>
 
-            {/* Active status & progress */}
-            <div className="flex flex-col items-center gap-3">
-                <p className="text-sm text-[#a3a9b8]">
-                    {steps[currentStep]?.message || 'Finalizing'}
-                </p>
-                <div className="w-64 sm:w-80 h-1 bg-[#1a1e28] rounded-sm overflow-hidden">
-                    <div
-                        className="h-full bg-[#3b82f6] transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                        style={{ width: `${((currentStep + 1) / steps.length) * 100}%` }}
-                    />
+                <div className="space-y-3">
+                    {STEPS.map((step, i) => {
+                        const isDone = currentStep > i;
+                        const isActive = currentStep === i;
+                        return (
+                            <div
+                                key={step.label}
+                                className={`flex items-center gap-3 p-2.5 rounded-lg border text-xs transition-colors ${
+                                    isActive
+                                        ? 'bg-zinc-900 border-zinc-700 text-zinc-100'
+                                        : isDone
+                                            ? 'bg-zinc-900/40 border-zinc-800/60 text-zinc-400'
+                                            : 'border-transparent text-zinc-600'
+                                }`}
+                            >
+                                <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                                    isDone
+                                        ? 'bg-emerald-500/20 text-emerald-400'
+                                        : isActive
+                                            ? 'bg-indigo-500/20 text-indigo-400'
+                                            : 'bg-zinc-800 text-zinc-600'
+                                }`}>
+                                    {isDone ? (
+                                        <Check className="w-3 h-3" />
+                                    ) : (
+                                        <span className="font-mono text-[10px]">{i + 1}</span>
+                                    )}
+                                </div>
+                                <span>{step.label}</span>
+                            </div>
+                        );
+                    })}
                 </div>
             </div>
-
-            <p className="font-mono text-xs text-[#7a8296]">
-                Analysis by Groq LLaMA 3.3 70B
-            </p>
         </div>
     );
 }
