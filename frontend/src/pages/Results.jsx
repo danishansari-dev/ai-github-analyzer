@@ -1,36 +1,31 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { toPng } from 'html-to-image';
-import {
-    ArrowLeft,
-    Flame,
-    Share2,
-    Download,
-    Star,
-    AlertCircle,
-    Clock,
-    SearchX,
-    Check,
-} from 'lucide-react';
+import { ArrowLeft, Download, Flame, Github, Search, Share2, Sparkles, CheckCircle2 } from 'lucide-react';
 import LoadingScreen from '../components/LoadingScreen';
 import ProfileCard from '../components/ProfileCard';
 import RepoShowcase from '../components/RepoShowcase';
 import ResumeBullets from '../components/ResumeBullets';
 import GitHubStats from '../components/GitHubStats';
-import OrbitingSkills from '../components/OrbitingSkills';
+import TechStackGrid from '../components/TechStackGrid';
 import RoleScoreCard from '../components/RoleScoreCard';
-import SpotlightCard from '../components/SpotlightCard';
+import { ROLE_LABELS } from '../lib/roleLabels';
 import ScoreRing from '../components/ScoreRing';
 
-// 90-second timeout so the loading screen never spins forever
 const FETCH_TIMEOUT_MS = 90000;
-
-// Use production API URL if available, else fallback to empty string (Vite proxy)
 const apiUrl = import.meta.env.VITE_API_URL || '';
 
+const TABS = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'career', label: 'Career Fit' },
+    { id: 'resume', label: 'Resume Kit' },
+    { id: 'stats', label: 'GitHub Stats' },
+];
+
 /**
- * Results page — Fetches analysis data from the backend for a given GitHub username
- * and renders the profile dossier. Supports normal and roast modes, plus PNG export.
+ * Results — Tabbed Developer Dossier & Career Brief workspace.
+ * Surfaces identity, score, AI summary, and Top 3 role matches above the fold,
+ * with tabbed deep-dives for Tech Stack/Repos, full Career Fit, ATS Resume Kit, and Stats.
  * @returns {JSX.Element|null} Results dashboard
  */
 function Results() {
@@ -51,8 +46,8 @@ function Results() {
     const [error, setError] = useState(null);
     const [errorCode, setErrorCode] = useState(null);
     const [toast, setToast] = useState(null);
-    const [starRequired, setStarRequired] = useState(false);
-    const [startTrigger, setStartTrigger] = useState(0);
+    const [activeTab, setActiveTab] = useState('overview');
+    const [quickSearch, setQuickSearch] = useState('');
     const [downloading, setDownloading] = useState(false);
 
     const dashboardRef = useRef(null);
@@ -72,11 +67,6 @@ function Results() {
 
     useEffect(() => {
         if (!username) {
-            setLoading(false);
-            return;
-        }
-        if (!localStorage.getItem('has_starred')) {
-            setStarRequired(true);
             setLoading(false);
             return;
         }
@@ -103,10 +93,10 @@ function Results() {
 
                     if (response.status === 404 || response.status === 422) {
                         setErrorCode(404);
-                        throw new Error(apiMessage || `Could not find GitHub user @${username}. Check the spelling and try again.`);
+                        throw new Error(apiMessage || `We couldn't find GitHub user '@${username}'. Check the spelling and try again.`);
                     } else if (response.status === 429) {
                         setErrorCode(429);
-                        throw new Error(apiMessage || 'GitHub API rate limit exceeded. Try again in about an hour.');
+                        throw new Error(apiMessage || 'API rate limit exceeded. Please try again shortly.');
                     } else {
                         setErrorCode(response.status);
                         throw new Error(apiMessage || `Server error ${response.status}: ${response.statusText}`);
@@ -122,7 +112,7 @@ function Results() {
                 if (!isCancelled) {
                     if (err.name === 'AbortError') {
                         setErrorCode(0);
-                        setError('Analysis timed out. Please try again.');
+                        setError('Analysis is taking too long. Please try again.');
                     } else {
                         setError(err.message || 'An unexpected error occurred.');
                     }
@@ -140,24 +130,21 @@ function Results() {
             clearTimeout(timeoutId);
             controller.abort();
         };
-    }, [username, isRoast, startTrigger]);
+    }, [username, isRoast]);
 
-    const handleStarRepo = () => {
-        window.open('https://github.com/danishansari-dev/ai-github-analyzer', '_blank');
-        localStorage.setItem('has_starred', 'true');
-        setStarRequired(false);
-        setStartTrigger((prev) => prev + 1);
+    const handleQuickSearch = (e) => {
+        e.preventDefault();
+        let cleaned = quickSearch.trim();
+        if (!cleaned) return;
+        const ghMatch = cleaned.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/?#]+)/i);
+        if (ghMatch && ghMatch[1]) cleaned = ghMatch[1];
+        cleaned = cleaned.replace(/^@+/, '').trim();
+        if (cleaned) {
+            setQuickSearch('');
+            navigate(`/results/${encodeURIComponent(cleaned)}${isRoast ? '?mode=roast' : ''}`);
+        }
     };
 
-    const handleAlreadyStarred = () => {
-        localStorage.setItem('has_starred', 'true');
-        setStarRequired(false);
-        setStartTrigger((prev) => prev + 1);
-    };
-
-    /**
-     * Copies the shareable results URL to clipboard.
-     */
     const handleShareLink = async () => {
         try {
             await navigator.clipboard.writeText(window.location.href);
@@ -167,23 +154,20 @@ function Results() {
         }
     };
 
-    /**
-     * Captures the top hero summary card grid as a downloadable PNG snapshot.
-     */
     const handleDownloadPng = async () => {
         if (!dashboardRef.current || downloading) return;
         setDownloading(true);
         try {
             const dataUrl = await toPng(dashboardRef.current, {
-                backgroundColor: '#0b0d14',
+                backgroundColor: '#09090b',
                 pixelRatio: 2,
                 cacheBust: true,
             });
             const link = document.createElement('a');
-            link.download = `${username}-github-analysis.png`;
+            link.download = `${username}-github-dossier.png`;
             link.href = dataUrl;
             link.click();
-            showToast('Card exported');
+            showToast('Dossier PNG downloaded');
         } catch {
             showToast('Could not generate image');
         } finally {
@@ -205,68 +189,128 @@ function Results() {
         });
     }, [data?.stack?.primary_stack]);
 
+    const top3Roles = useMemo(() => {
+        const explicit = data?.role_fit?.top_3_roles;
+        if (Array.isArray(explicit) && explicit.length > 0) {
+            return explicit.slice(0, 3).map((r) => ({
+                role: r.role,
+                label: r.label || ROLE_LABELS[r.role] || r.role,
+                score: r.score,
+            }));
+        }
+        const scores = data?.role_fit?.scores || {};
+        return Object.entries(scores)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 3)
+            .map(([role, score]) => ({
+                role,
+                label: ROLE_LABELS[role] || role,
+                score,
+            }));
+    }, [data?.role_fit]);
+
     if (!username) return null;
 
     const roleScores = data?.role_fit?.scores || {};
-    const hasRoleScores = Object.values(roleScores).some((score) => score > 25);
-
-    const summaryText =
-        data?.summary ||
-        data?.stack?.profile_summary ||
-        data?.ai_summary ||
-        data?.stack?.summary ||
-        data?.analysis?.summary ||
-        '';
+    const strengths = data?.stack?.strengths || [];
+    const summaryText = data?.stack?.profile_summary || data?.summary || '';
 
     return (
-        <div className="min-h-screen bg-[#0b0d14] text-[#eef0f5] pb-16 scroll-smooth">
-            <style>
-                {`
-                @media print {
-                    .no-print { display: none !important; }
-                    body { background: white !important; color: black !important; }
-                    .print-card {
-                        background: white !important;
-                        border: 1px solid #e5e7eb !important;
-                        box-shadow: none !important;
-                        break-inside: avoid;
-                    }
-                }
-                `}
-            </style>
+        <div className="min-h-screen bg-[#09090b] text-zinc-100 pb-16">
+            {/* Sticky Workspace Header */}
+            <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-[#09090b]/95 backdrop-blur-sm">
+                <div className="max-w-6xl mx-auto px-5 h-14 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <button
+                            type="button"
+                            onClick={() => navigate('/')}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer shrink-0"
+                        >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Home</span>
+                        </button>
 
-            <main className="w-full max-w-[1400px] mx-auto px-6 py-8 space-y-6">
-                {loading && !error && <LoadingScreen />}
+                        <form onSubmit={handleQuickSearch} className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 focus-within:border-zinc-600 w-56">
+                            <Search className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                            <input
+                                type="text"
+                                value={quickSearch}
+                                onChange={(e) => setQuickSearch(e.target.value)}
+                                placeholder="Analyze another user..."
+                                className="bg-transparent text-xs text-zinc-100 placeholder-zinc-500 outline-none w-full"
+                            />
+                        </form>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => navigate(`/results/${encodeURIComponent(username)}${isRoast ? '' : '?mode=roast'}`)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                                isRoast
+                                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                                    : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100'
+                            }`}
+                        >
+                            {isRoast ? <Sparkles className="w-3.5 h-3.5" /> : <Flame className="w-3.5 h-3.5" />}
+                            <span>{isRoast ? 'Normal Mode' : 'Roast Mode'}</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleShareLink}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
+                        >
+                            <Share2 className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Share</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleDownloadPng}
+                            disabled={downloading || !data}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-100 hover:bg-white disabled:opacity-50 text-xs font-semibold text-zinc-950 transition-colors cursor-pointer"
+                        >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>{downloading ? 'Exporting...' : 'Download PNG'}</span>
+                        </button>
+
+                        <a
+                            href="https://github.com/danishansari-dev/ai-github-analyzer"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Star on GitHub"
+                            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-400 hover:text-zinc-100 transition-colors"
+                        >
+                            <Github className="w-3.5 h-3.5" />
+                            <span>Star</span>
+                        </a>
+                    </div>
+                </div>
+            </header>
+
+            <main className="max-w-6xl mx-auto px-5 pt-8 space-y-6">
+                {loading && !error && <LoadingScreen username={username} isRoast={isRoast} />}
 
                 {error && (
-                    <div className="p-10 rounded-2xl bg-[#11141c] border border-[#e5484d]/30 text-center max-w-lg mx-auto mt-12">
-                        <div className="w-11 h-11 rounded-lg bg-[#e5484d]/10 border border-[#e5484d]/20 text-[#e5484d] flex items-center justify-center mx-auto mb-5">
-                            {errorCode === 404 ? (
-                                <SearchX size={20} strokeWidth={1.5} />
-                            ) : errorCode === 429 ? (
-                                <Clock size={20} strokeWidth={1.5} />
-                            ) : (
-                                <AlertCircle size={20} strokeWidth={1.5} />
-                            )}
-                        </div>
-                        <h2 className="text-xl font-medium text-[#eef0f5] mb-2">
-                            {errorCode === 404 ? 'User not found' : errorCode === 429 ? 'Rate limited' : 'Analysis failed'}
+                    <div className="p-10 rounded-xl bg-[#111114] border border-red-500/30 text-center max-w-lg mx-auto mt-10">
+                        <h2 className="text-xl font-semibold text-zinc-100 mb-2">
+                            {errorCode === 404 ? 'GitHub User Not Found' : errorCode === 429 ? 'Rate Limit Reached' : 'Analysis Failed'}
                         </h2>
-                        <p className="text-sm text-[#a3a9b8] mb-8 leading-relaxed">{error}</p>
-                        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                        <p className="text-sm text-zinc-400 mb-6">{error}</p>
+                        <div className="flex justify-center gap-3">
                             <button
                                 type="button"
                                 onClick={() => navigate('/')}
-                                className="h-9 px-4 rounded-lg bg-[#eef0f5] hover:bg-white text-[#0b0d14] text-sm font-medium transition-colors duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                className="px-4 py-2 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold cursor-pointer"
                             >
-                                <ArrowLeft size={15} strokeWidth={1.5} />
-                                <span>Try another</span>
+                                ← Back Home
                             </button>
                             {errorCode !== 404 && (
                                 <button
                                     type="button"
                                     onClick={() => window.location.reload()}
-                                    className="h-9 px-4 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.08] text-sm font-medium text-[#eef0f5] hover:border-[#eef0f5]/[0.16] transition-colors duration-150 cursor-pointer"
+                                    className="px-4 py-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 text-xs font-medium cursor-pointer"
                                 >
                                     Retry
                                 </button>
@@ -277,123 +321,160 @@ function Results() {
 
                 {!loading && data && (
                     <div className="space-y-6 animate-in fade-in">
-                        {/* Top action bar */}
-                        <div className="no-print flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#eef0f5]/[0.08]">
-                            <button
-                                type="button"
-                                onClick={() => navigate('/')}
-                                className="h-9 px-3.5 rounded-lg bg-[#11141c] border border-[#eef0f5]/[0.08] text-sm font-medium text-[#a3a9b8] hover:text-[#eef0f5] hover:border-[#eef0f5]/[0.16] transition-colors duration-150 inline-flex items-center gap-2 cursor-pointer"
-                            >
-                                <ArrowLeft size={15} strokeWidth={1.5} />
-                                <span>Analyze another</span>
-                            </button>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => navigate(`/results/${encodeURIComponent(username)}${isRoast ? '' : '?mode=roast'}`)}
-                                    className={`h-9 px-3.5 rounded-lg border text-sm font-medium transition-colors duration-150 inline-flex items-center gap-1.5 cursor-pointer ${
-                                        isRoast
-                                            ? 'bg-[#e5484d]/15 border-[#e5484d]/40 text-[#eef0f5] hover:bg-[#e5484d]/20'
-                                            : 'bg-[#11141c] border-[#eef0f5]/[0.08] text-[#a3a9b8] hover:text-[#eef0f5] hover:border-[#eef0f5]/[0.16]'
-                                    }`}
-                                >
-                                    <Flame size={14} strokeWidth={1.5} className={isRoast ? 'text-[#e5484d]' : 'text-[#7a8296]'} />
-                                    <span>{isRoast ? 'Switch to normal' : 'Roast mode'}</span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={handleShareLink}
-                                    className="h-9 px-3.5 rounded-lg bg-[#11141c] border border-[#eef0f5]/[0.08] text-sm font-medium text-[#a3a9b8] hover:text-[#eef0f5] hover:border-[#eef0f5]/[0.16] transition-colors duration-150 inline-flex items-center gap-1.5 cursor-pointer"
-                                >
-                                    <Share2 size={14} strokeWidth={1.5} />
-                                    <span>Share link</span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={handleDownloadPng}
-                                    disabled={downloading}
-                                    className="h-9 px-4 rounded-lg bg-[#eef0f5] hover:bg-white disabled:opacity-50 text-sm font-medium text-[#0b0d14] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-colors duration-150 inline-flex items-center gap-1.5 cursor-pointer"
-                                >
-                                    <Download size={14} strokeWidth={1.5} />
-                                    <span>{downloading ? 'Exporting' : 'Download PNG'}</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* HERO LAYOUT: 2-Column (captured for PNG export) */}
-                        <div ref={dashboardRef} className="flex flex-col lg:flex-row gap-4 w-full">
-                            {/* LEFT COLUMN — Profile Card */}
-                            <div className="lg:w-[40%]">
-                                <SpotlightCard className="p-6 h-full print-card">
-                                    <ProfileCard
-                                        data={data}
-                                        username={username}
-                                        isRoast={isRoast}
-                                        socialLinks={data?.social_links || {}}
-                                    />
-                                </SpotlightCard>
+                        {/* Above-the-Fold Executive Verdict */}
+                        <section
+                            ref={dashboardRef}
+                            className="p-6 rounded-2xl bg-[#111114] border border-zinc-800/90 grid grid-cols-1 lg:grid-cols-12 gap-6"
+                        >
+                            {/* Left: Identity & Links */}
+                            <div className="lg:col-span-5 lg:border-r lg:border-zinc-800/80 lg:pr-6">
+                                <ProfileCard
+                                    data={data}
+                                    username={username}
+                                    socialLinks={data?.social_links || {}}
+                                />
                             </div>
 
-                            {/* RIGHT COLUMN — Score + Summary & Orbiting Skills */}
-                            <div className="lg:w-[60%] flex flex-col gap-4">
-                                <SpotlightCard className="p-6 print-card">
-                                    <div className="flex flex-col sm:flex-row items-center gap-6 h-full">
-                                        <div className="flex flex-col items-center gap-2 shrink-0" style={{ minWidth: '176px' }}>
-                                            <p className="text-xs font-medium text-[#7a8296]">Profile score</p>
-                                            <ScoreRing score={data.overall_score} />
+                            {/* Right: Score + Summary + Top 3 Role Matches */}
+                            <div className="lg:col-span-7 flex flex-col justify-between gap-5">
+                                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                                    <ScoreRing score={data.overall_score} />
+                                    <div className="flex-1 text-center sm:text-left">
+                                        <p className="text-[11px] font-mono uppercase tracking-widest text-zinc-500 mb-1.5">
+                                            {isRoast ? '🔥 Roast Verdict' : 'Executive Summary'}
+                                        </p>
+                                        <p className="text-sm text-zinc-200 leading-relaxed">
+                                            {summaryText || 'No summary available.'}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* Top 3 Career Role Matches */}
+                                {top3Roles.length > 0 && (
+                                    <div className="pt-4 border-t border-zinc-800/80">
+                                        <div className="flex items-center justify-between mb-3">
+                                            <p className="text-[11px] font-mono uppercase tracking-widest text-zinc-500">
+                                                Top Career Matches
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setActiveTab('career')}
+                                                className="text-xs text-indigo-400 hover:text-indigo-300 cursor-pointer"
+                                            >
+                                                View all roles →
+                                            </button>
                                         </div>
-
-                                        <div className="flex-1 flex flex-col justify-center gap-2">
-                                            <p className="text-xs font-medium text-[#7a8296]">Summary</p>
-                                            {summaryText ? (
-                                                <p className="text-sm text-[#a3a9b8] leading-relaxed text-center sm:text-left">
-                                                    {summaryText}
-                                                </p>
-                                            ) : (
-                                                <p className="text-sm text-[#7a8296]">No summary available.</p>
-                                            )}
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                            {top3Roles.map((item, idx) => (
+                                                <div
+                                                    key={item.role}
+                                                    className="p-3 rounded-lg bg-zinc-900/70 border border-zinc-800/80"
+                                                >
+                                                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                                                        <span className="text-xs font-medium text-zinc-200 truncate">
+                                                            {item.label}
+                                                        </span>
+                                                        <span className={`text-xs font-mono font-bold ${
+                                                            idx === 0 ? 'text-emerald-400' : 'text-indigo-400'
+                                                        }`}>
+                                                            {item.score}%
+                                                        </span>
+                                                    </div>
+                                                    <div className="w-full h-1 rounded-full bg-zinc-800 overflow-hidden">
+                                                        <div
+                                                            className={`h-full rounded-full ${idx === 0 ? 'bg-emerald-400' : 'bg-indigo-400'}`}
+                                                            style={{ width: `${Math.min(100, Math.max(0, item.score))}%` }}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
-                                </SpotlightCard>
-
-                                <SpotlightCard
-                                    className="p-2 flex items-center justify-center w-full flex-1 overflow-hidden print-card"
-                                    style={{ minHeight: '480px', height: '480px' }}
-                                >
-                                    <OrbitingSkills skills={techStack} />
-                                </SpotlightCard>
+                                )}
                             </div>
+                        </section>
+
+                        {/* Workspace Tab Bar */}
+                        <div
+                            role="tablist"
+                            aria-label="Analysis sections"
+                            className="no-print flex items-center gap-1 p-1 rounded-xl bg-[#111114] border border-zinc-800/90 overflow-x-auto"
+                        >
+                            {TABS.map((tab) => {
+                                const isSelected = activeTab === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={isSelected}
+                                        onClick={() => setActiveTab(tab.id)}
+                                        className={`px-4 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                                            isSelected
+                                                ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                                                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+                                        }`}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                );
+                            })}
                         </div>
 
-                        {/* Career Role Fit */}
-                        {hasRoleScores && (
-                            <div className="rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.08] w-full p-6 sm:p-8 print-card">
-                                <RoleScoreCard
-                                    scores={roleScores}
-                                    reasoning={data?.role_fit?.reasoning || ''}
-                                />
+                        {/* Tab Content */}
+                        {activeTab === 'overview' && (
+                            <div className="space-y-6">
+                                {strengths.length > 0 && (
+                                    <div className="p-6 rounded-xl bg-[#111114] border border-zinc-800/90">
+                                        <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-400 mb-3">
+                                            {isRoast ? '🔥 Roast Observations' : 'Key Evidence & Strengths'}
+                                        </h3>
+                                        <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            {strengths.map((item, idx) => (
+                                                <li
+                                                    key={idx}
+                                                    className="flex items-start gap-2.5 p-3 rounded-lg bg-zinc-950/60 border border-zinc-800/80 text-xs text-zinc-300 leading-relaxed"
+                                                >
+                                                    <CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                                        isRoast ? 'text-amber-400' : 'text-emerald-400'
+                                                    }`} />
+                                                    <span>{item}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
+                                <TechStackGrid skills={techStack} />
+                                <RepoShowcase repos={data.top_repos} />
                             </div>
                         )}
 
-                        {/* GitHub Statistics */}
-                        <div className="rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.08] w-full p-6 sm:p-8 overflow-hidden print-card">
-                            <GitHubStats username={username} userId={data?.github_user_id ?? data?.user_id ?? ''} />
-                        </div>
+                        {activeTab === 'career' && (
+                            <RoleScoreCard
+                                scores={roleScores}
+                                reasoning={data?.role_fit?.reasoning || ''}
+                            />
+                        )}
 
-                        {/* Top Repositories */}
-                        <div className="rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.08] w-full p-6 sm:p-8 print-card">
-                            <RepoShowcase repos={data.top_repos} />
-                        </div>
-
-                        {/* Resume bullets */}
-                        {data?.resume_bullets?.length > 0 && (
-                            <div className="rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.08] w-full p-6 sm:p-8 print-card">
+                        {activeTab === 'resume' && (
+                            data?.resume_bullets?.length > 0 ? (
                                 <ResumeBullets
                                     resume_bullets={data.resume_bullets}
-                                    onCopy={() => showToast('Copied to clipboard')}
+                                    onCopy={(msg) => showToast(msg || 'Copied to clipboard')}
+                                />
+                            ) : (
+                                <div className="p-6 rounded-xl bg-[#111114] border border-zinc-800/90 text-sm text-zinc-500">
+                                    No resume bullets were generated for this profile.
+                                </div>
+                            )
+                        )}
+
+                        {activeTab === 'stats' && (
+                            <div className="rounded-xl bg-[#111114] border border-zinc-800/90 p-4">
+                                <GitHubStats
+                                    username={username}
+                                    userId={data?.github_user_id ?? data?.user_id ?? ''}
                                 />
                             </div>
                         )}
@@ -401,45 +482,9 @@ function Results() {
                 )}
             </main>
 
-            {/* STAR GATE OVERLAY */}
-            {starRequired && (
-                <div className="fixed inset-0 z-[100] bg-[#07080d]/90 flex items-center justify-center p-6">
-                    <div className="max-w-md w-full text-center p-8 rounded-2xl bg-[#11141c] border border-[#eef0f5]/[0.1] relative">
-                        <div className="w-12 h-12 rounded-xl bg-[#1a1e28] border border-[#eef0f5]/[0.08] text-[#eef0f5] flex items-center justify-center mx-auto mb-5">
-                            <Star size={20} strokeWidth={1.5} />
-                        </div>
-                        <h2 className="text-2xl font-medium tracking-[-0.02em] text-[#eef0f5] mb-2">
-                            Star the repository
-                        </h2>
-                        <p className="text-sm text-[#a3a9b8] mb-8 leading-relaxed">
-                            Star the project on GitHub to unlock the full profile analysis.
-                        </p>
-                        <div className="space-y-2.5">
-                            <button
-                                type="button"
-                                onClick={handleStarRepo}
-                                className="w-full h-11 rounded-lg bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium text-sm transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer"
-                            >
-                                <Star size={15} strokeWidth={1.5} />
-                                <span>Star on GitHub</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleAlreadyStarred}
-                                className="w-full h-10 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.08] text-[#a3a9b8] hover:text-[#eef0f5] font-medium text-xs transition-colors duration-150 cursor-pointer"
-                            >
-                                I already starred it
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* TOAST */}
             {toast && (
-                <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-lg bg-[#1a1e28] border border-[#eef0f5]/[0.14] text-[#eef0f5] font-mono text-xs inline-flex items-center gap-2 animate-in slide-in-from-bottom-4">
-                    <Check size={14} strokeWidth={1.75} className="text-[#4cc38a]" />
-                    <span>{toast}</span>
+                <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-lg bg-zinc-100 text-zinc-950 font-semibold text-xs shadow-xl animate-in slide-in-from-bottom-4">
+                    {toast}
                 </div>
             )}
         </div>
