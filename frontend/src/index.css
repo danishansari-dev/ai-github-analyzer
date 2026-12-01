@@ -2,85 +2,55 @@
 
 @layer base {
   :root {
-    --bg-deepest: #07080d;
-    --bg-page: #0b0d14;
-    --bg-card: #11141c;
-    --bg-raised: #1a1e28;
-    --border-hairline: rgba(238, 240, 245, 0.08);
-    --border-hairline-hover: rgba(238, 240, 245, 0.14);
-    --text-primary: #eef0f5;
-    --text-secondary: #a3a9b8;
-    --text-muted: #7a8296;
-    --accent: #3b82f6;
-    --accent-ink: #60a5fa;
-    --positive: #4cc38a;
-    --negative: #e5484d;
-    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-
-    font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
-    color: var(--text-primary);
-    background-color: var(--bg-page);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    color-scheme: dark;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #09090b;
+    color: #fafafa;
   }
 
   body {
-    background-color: var(--bg-page);
-    color: var(--text-primary);
     margin: 0;
+    background-color: #09090b;
+    color: #fafafa;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  code, pre, .font-mono {
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Outfit', 'Inter', sans-serif;
   }
 
+  /* Custom dark scrollbar aligned with zinc-950 surface */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: var(--bg-deepest);
+    background: #09090b;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1f2430;
+    background: #27272a;
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #2c3344;
+    background: #3f3f46;
   }
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
 }
 
 @keyframes fadeInAnimation {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes slideInFromBottom {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 10px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }
 
 .animate-in.fade-in {
-  animation: fadeInAnimation 0.35s var(--ease-out) forwards;
+  animation: fadeInAnimation 0.35s ease-out forwards;
 }
 
 .animate-in.slide-in-from-bottom-4 {
-  animation: slideInFromBottom 0.2s var(--ease-out) forwards;
+  animation: slideInFromBottom 0.25s ease-out forwards;
 }
